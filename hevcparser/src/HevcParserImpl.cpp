@@ -715,7 +715,7 @@ void HevcParserImpl::processSEI(std::shared_ptr<SEI> psei, BitstreamReader &bs, 
     }
     payloadSize += msg.last_payload_size_byte;
 
-    if(payloadSize > bs.availableInNalU())
+    if(payloadSize * 8 > bs.availableInNalU())
     {
       std::stringstream ss;
       ss << "SEI: sei message payload size more then nal unit size (payloadSize="
