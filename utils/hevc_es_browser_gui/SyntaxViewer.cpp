@@ -7,6 +7,7 @@
 #include <QDebug>
 
 #include <HevcUtils.h>
+#include <H264Utils.h>
 
 #define SLICE_B 0
 #define SLICE_P 1
@@ -33,6 +34,7 @@ void SyntaxViewer::setParameretsSets(const VPSMap &vpsMap,
 
 void SyntaxViewer::onNalUChanged(std::shared_ptr<HEVC::NALUnit> pNalU, ParserInfo info)
 {
+  (void)info;
   clear();
   using namespace HEVC;
   switch(pNalU -> m_nalHeader.type)
@@ -97,6 +99,86 @@ void SyntaxViewer::onNalUChanged(std::shared_ptr<HEVC::NALUnit> pNalU, ParserInf
   };
 
   updateItemsState();
+}
+
+void SyntaxViewer::onH264NalUChanged(std::shared_ptr<H264::NALUnit> pNalU, H264::Parser::Info info)
+{
+  (void)info;
+  clear();
+  using namespace H264;
+  switch(pNalU->m_nalHeader.nal_unit_type)
+  {
+    case NAL_SPS:
+    {
+      std::shared_ptr<H264::SPS> pSPS = std::dynamic_pointer_cast<H264::SPS>(pNalU);
+      createH264SPS(pSPS);
+      break;
+    }
+
+    case NAL_PPS:
+    {
+      std::shared_ptr<H264::PPS> pPPS = std::dynamic_pointer_cast<H264::PPS>(pNalU);
+      createH264PPS(pPPS);
+      break;
+    }
+
+    case NAL_SLICE:
+    case NAL_IDR_SLICE:
+    {
+      createH264Slice(std::dynamic_pointer_cast<H264::Slice>(pNalU));
+      break;
+    }
+
+    case NAL_AUD:
+    {
+      createH264AUD(std::dynamic_pointer_cast<H264::AUD>(pNalU));
+      break;
+    }
+
+    case NAL_SEI:
+    {
+      createH264SEI(std::dynamic_pointer_cast<H264::SEI>(pNalU));
+      break;
+    }
+
+    default:
+      break;
+  };
+
+  updateItemsState();
+}
+
+void SyntaxViewer::onVideoNalUChanged(std::shared_ptr<VideoNALUnit> pNalU, VideoParserInfo info)
+{
+  if (pNalU->getCodec() == VideoCodec::HEVC)
+  {
+    auto hevcWrapper = std::dynamic_pointer_cast<HEVCNALUnitWrapper>(pNalU);
+    if (hevcWrapper)
+    {
+      auto hevcNALUnit = hevcWrapper->getHEVCNALUnit();
+      ParserInfo hevcInfo;
+      hevcInfo.m_position = info.m_position;
+      onNalUChanged(hevcNALUnit, hevcInfo);
+    }
+  }
+  else if (pNalU->getCodec() == VideoCodec::H264)
+  {
+    auto h264Wrapper = std::dynamic_pointer_cast<H264NALUnitWrapper>(pNalU);
+    if (h264Wrapper)
+    {
+      auto h264NALUnit = h264Wrapper->getH264NALUnit();
+      H264::Parser::Info h264Info;
+      h264Info.m_position = info.m_position;
+      onH264NalUChanged(h264NALUnit, h264Info);
+    }
+  }
+}
+
+void SyntaxViewer::setH264ParameterSets(const std::map<uint32_t, std::shared_ptr<H264::SPS>> &spsMap,
+                                       const std::map<uint32_t, std::shared_ptr<H264::PPS>> &ppsMap)
+{
+  m_h264SpsMap = spsMap;
+  m_h264PpsMap = ppsMap;
 }
 
 
@@ -2683,4 +2765,365 @@ QString SyntaxViewer::SyntaxViewerState::name(const QTreeWidgetItem *pitem) cons
   }
 
   return name;
+}
+
+// H264 implementation methods
+void SyntaxViewer::createH264SPS(std::shared_ptr<H264::SPS> pSPS)
+{
+  QTreeWidgetItem *pspsItem = new QTreeWidgetItem(QStringList("SPS (H.264)"));
+  addTopLevelItem(pspsItem);
+
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("profile_idc = " + QString::number(pSPS->profile_idc) + " (" + QString::fromStdString(H264::H264Utils::ProfileToString(pSPS->profile_idc)) + ")")));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("constraint_set0_flag = " + QString::number(pSPS->constraint_set0_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("constraint_set1_flag = " + QString::number(pSPS->constraint_set1_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("constraint_set2_flag = " + QString::number(pSPS->constraint_set2_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("constraint_set3_flag = " + QString::number(pSPS->constraint_set3_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("constraint_set4_flag = " + QString::number(pSPS->constraint_set4_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("constraint_set5_flag = " + QString::number(pSPS->constraint_set5_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("level_idc = " + QString::number(pSPS->level_idc) + " (" + QString::fromStdString(H264::H264Utils::LevelToString(pSPS->level_idc)) + ")")));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("seq_parameter_set_id = " + QString::number(pSPS->seq_parameter_set_id))));
+  
+  if (pSPS->profile_idc == 100 || pSPS->profile_idc == 110 || pSPS->profile_idc == 122 || pSPS->profile_idc == 244 || pSPS->profile_idc == 44 || pSPS->profile_idc == 83 || pSPS->profile_idc == 86 || pSPS->profile_idc == 118 || pSPS->profile_idc == 128)
+  {
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("chroma_format_idc = " + QString::number(pSPS->chroma_format_idc))));
+    if (pSPS->chroma_format_idc == 3)
+    {
+      pspsItem->addChild(new QTreeWidgetItem(QStringList("separate_colour_plane_flag = " + QString::number(pSPS->separate_colour_plane_flag))));
+    }
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("bit_depth_luma_minus8 = " + QString::number(pSPS->bit_depth_luma_minus8))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("bit_depth_chroma_minus8 = " + QString::number(pSPS->bit_depth_chroma_minus8))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("qpprime_y_zero_transform_bypass_flag = " + QString::number(pSPS->qpprime_y_zero_transform_bypass_flag))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("seq_scaling_matrix_present_flag = " + QString::number(pSPS->seq_scaling_matrix_present_flag))));
+  }
+  
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("log2_max_frame_num_minus4 = " + QString::number(pSPS->log2_max_frame_num_minus4))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("pic_order_cnt_type = " + QString::number(pSPS->pic_order_cnt_type))));
+  
+  if (pSPS->pic_order_cnt_type == 0)
+  {
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("log2_max_pic_order_cnt_lsb_minus4 = " + QString::number(pSPS->log2_max_pic_order_cnt_lsb_minus4))));
+  }
+  else if (pSPS->pic_order_cnt_type == 1)
+  {
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("delta_pic_order_always_zero_flag = " + QString::number(pSPS->delta_pic_order_always_zero_flag))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("offset_for_non_ref_pic = " + QString::number(pSPS->offset_for_non_ref_pic))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("offset_for_top_to_bottom_field = " + QString::number(pSPS->offset_for_top_to_bottom_field))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("num_ref_frames_in_pic_order_cnt_cycle = " + QString::number(pSPS->num_ref_frames_in_pic_order_cnt_cycle))));
+    for (size_t i = 0; i < pSPS->offset_for_ref_frame.size(); i++)
+    {
+      pspsItem->addChild(new QTreeWidgetItem(QStringList("offset_for_ref_frame[" + QString::number(i) + "] = " + QString::number(pSPS->offset_for_ref_frame[i]))));
+    }
+  }
+  
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("max_num_ref_frames = " + QString::number(pSPS->max_num_ref_frames))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("gaps_in_frame_num_value_allowed_flag = " + QString::number(pSPS->gaps_in_frame_num_value_allowed_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("pic_width_in_mbs_minus1 = " + QString::number(pSPS->pic_width_in_mbs_minus1) + " (" + QString::number((pSPS->pic_width_in_mbs_minus1 + 1) * 16) + ")")));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("pic_height_in_map_units_minus1 = " + QString::number(pSPS->pic_height_in_map_units_minus1) + " (" + QString::number((pSPS->pic_height_in_map_units_minus1 + 1) * 16) + ")")));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("frame_mbs_only_flag = " + QString::number(pSPS->frame_mbs_only_flag))));
+  
+  if (!pSPS->frame_mbs_only_flag)
+  {
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("mb_adaptive_frame_field_flag = " + QString::number(pSPS->mb_adaptive_frame_field_flag))));
+  }
+  
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("direct_8x8_inference_flag = " + QString::number(pSPS->direct_8x8_inference_flag))));
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("frame_cropping_flag = " + QString::number(pSPS->frame_cropping_flag))));
+  
+  if (pSPS->frame_cropping_flag)
+  {
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("frame_crop_left_offset = " + QString::number(pSPS->frame_crop_left_offset))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("frame_crop_right_offset = " + QString::number(pSPS->frame_crop_right_offset))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("frame_crop_top_offset = " + QString::number(pSPS->frame_crop_top_offset))));
+    pspsItem->addChild(new QTreeWidgetItem(QStringList("frame_crop_bottom_offset = " + QString::number(pSPS->frame_crop_bottom_offset))));
+  }
+  
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("vui_parameters_present_flag = " + QString::number(pSPS->vui_parameters_present_flag))));
+  
+  if (pSPS->vui_parameters_present_flag)
+  {
+    QTreeWidgetItem *vuiItem = new QTreeWidgetItem(QStringList("vui_parameters():"));
+    pspsItem->addChild(vuiItem);
+    
+    const H264::VuiParameters &vui = pSPS->vui_parameters;
+    
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("aspect_ratio_info_present_flag = " + QString::number(vui.aspect_ratio_info_present_flag))));
+    if (vui.aspect_ratio_info_present_flag)
+    {
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("aspect_ratio_idc = " + QString::number(vui.aspect_ratio_idc))));
+      if (vui.aspect_ratio_idc == 255) // Extended_SAR
+      {
+        vuiItem->addChild(new QTreeWidgetItem(QStringList("sar_width = " + QString::number(vui.sar_width))));
+        vuiItem->addChild(new QTreeWidgetItem(QStringList("sar_height = " + QString::number(vui.sar_height))));
+      }
+    }
+    
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("overscan_info_present_flag = " + QString::number(vui.overscan_info_present_flag))));
+    if (vui.overscan_info_present_flag)
+    {
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("overscan_appropriate_flag = " + QString::number(vui.overscan_appropriate_flag))));
+    }
+    
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("video_signal_type_present_flag = " + QString::number(vui.video_signal_type_present_flag))));
+    if (vui.video_signal_type_present_flag)
+    {
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("video_format = " + QString::number(vui.video_format))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("video_full_range_flag = " + QString::number(vui.video_full_range_flag))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("colour_description_present_flag = " + QString::number(vui.colour_description_present_flag))));
+      if (vui.colour_description_present_flag)
+      {
+        vuiItem->addChild(new QTreeWidgetItem(QStringList("colour_primaries = " + QString::number(vui.colour_primaries))));
+        vuiItem->addChild(new QTreeWidgetItem(QStringList("transfer_characteristics = " + QString::number(vui.transfer_characteristics))));
+        vuiItem->addChild(new QTreeWidgetItem(QStringList("matrix_coefficients = " + QString::number(vui.matrix_coefficients))));
+      }
+    }
+    
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("chroma_loc_info_present_flag = " + QString::number(vui.chroma_loc_info_present_flag))));
+    if (vui.chroma_loc_info_present_flag)
+    {
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("chroma_sample_loc_type_top_field = " + QString::number(vui.chroma_sample_loc_type_top_field))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("chroma_sample_loc_type_bottom_field = " + QString::number(vui.chroma_sample_loc_type_bottom_field))));
+    }
+    
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("timing_info_present_flag = " + QString::number(vui.timing_info_present_flag))));
+    if (vui.timing_info_present_flag)
+    {
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("num_units_in_tick = " + QString::number(vui.num_units_in_tick))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("time_scale = " + QString::number(vui.time_scale))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("fixed_frame_rate_flag = " + QString::number(vui.fixed_frame_rate_flag))));
+    }
+    
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("nal_hrd_parameters_present_flag = " + QString::number(vui.nal_hrd_parameters_present_flag))));
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("vcl_hrd_parameters_present_flag = " + QString::number(vui.vcl_hrd_parameters_present_flag))));
+    
+    if (vui.nal_hrd_parameters_present_flag || vui.vcl_hrd_parameters_present_flag)
+    {
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("low_delay_hrd_flag = " + QString::number(vui.low_delay_hrd_flag))));
+    }
+    
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("pic_struct_present_flag = " + QString::number(vui.pic_struct_present_flag))));
+    vuiItem->addChild(new QTreeWidgetItem(QStringList("bitstream_restriction_flag = " + QString::number(vui.bitstream_restriction_flag))));
+    
+    if (vui.bitstream_restriction_flag)
+    {
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("motion_vectors_over_pic_boundaries_flag = " + QString::number(vui.motion_vectors_over_pic_boundaries_flag))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("max_bytes_per_pic_denom = " + QString::number(vui.max_bytes_per_pic_denom))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("max_bits_per_mb_denom = " + QString::number(vui.max_bits_per_mb_denom))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("log2_max_mv_length_horizontal = " + QString::number(vui.log2_max_mv_length_horizontal))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("log2_max_mv_length_vertical = " + QString::number(vui.log2_max_mv_length_vertical))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("num_reorder_frames = " + QString::number(vui.num_reorder_frames))));
+      vuiItem->addChild(new QTreeWidgetItem(QStringList("max_dec_frame_buffering = " + QString::number(vui.max_dec_frame_buffering))));
+    }
+  }
+  
+  // Calculate and display image dimensions
+  uint32_t width = (pSPS->pic_width_in_mbs_minus1 + 1) * 16;
+  uint32_t height = (pSPS->pic_height_in_map_units_minus1 + 1) * 16 * (2 - pSPS->frame_mbs_only_flag);
+  pspsItem->addChild(new QTreeWidgetItem(QStringList("Calculated image size: " + QString::number(width) + "x" + QString::number(height))));
+}
+
+void SyntaxViewer::createH264PPS(std::shared_ptr<H264::PPS> pPPS)
+{
+  QTreeWidgetItem *pppsItem = new QTreeWidgetItem(QStringList("PPS (H.264)"));
+  addTopLevelItem(pppsItem);
+
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("pic_parameter_set_id = " + QString::number(pPPS->pic_parameter_set_id))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("seq_parameter_set_id = " + QString::number(pPPS->seq_parameter_set_id))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("entropy_coding_mode_flag = " + QString::number(pPPS->entropy_coding_mode_flag) + " (" + (pPPS->entropy_coding_mode_flag ? "CABAC" : "CAVLC") + ")")));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("bottom_field_pic_order_in_frame_present_flag = " + QString::number(pPPS->bottom_field_pic_order_in_frame_present_flag))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("num_slice_groups_minus1 = " + QString::number(pPPS->num_slice_groups_minus1))));
+  
+  if (pPPS->num_slice_groups_minus1 > 0)
+  {
+    pppsItem->addChild(new QTreeWidgetItem(QStringList("slice_group_map_type = " + QString::number(pPPS->slice_group_map_type))));
+    
+    if (pPPS->slice_group_map_type == 0)
+    {
+      for (size_t i = 0; i <= pPPS->num_slice_groups_minus1; i++)
+      {
+        if (i < pPPS->run_length_minus1.size())
+        {
+          pppsItem->addChild(new QTreeWidgetItem(QStringList("run_length_minus1[" + QString::number(i) + "] = " + QString::number(pPPS->run_length_minus1[i]))));
+        }
+      }
+    }
+    else if (pPPS->slice_group_map_type == 2)
+    {
+      for (size_t i = 0; i < pPPS->num_slice_groups_minus1; i++)
+      {
+        if (i < pPPS->top_left.size() && i < pPPS->bottom_right.size())
+        {
+          pppsItem->addChild(new QTreeWidgetItem(QStringList("top_left[" + QString::number(i) + "] = " + QString::number(pPPS->top_left[i]))));
+          pppsItem->addChild(new QTreeWidgetItem(QStringList("bottom_right[" + QString::number(i) + "] = " + QString::number(pPPS->bottom_right[i]))));
+        }
+      }
+    }
+    else if (pPPS->slice_group_map_type >= 3 && pPPS->slice_group_map_type <= 5)
+    {
+      pppsItem->addChild(new QTreeWidgetItem(QStringList("slice_group_change_direction_flag = " + QString::number(pPPS->slice_group_change_direction_flag))));
+      pppsItem->addChild(new QTreeWidgetItem(QStringList("slice_group_change_rate_minus1 = " + QString::number(pPPS->slice_group_change_rate_minus1))));
+    }
+    else if (pPPS->slice_group_map_type == 6)
+    {
+      pppsItem->addChild(new QTreeWidgetItem(QStringList("pic_size_in_map_units_minus1 = " + QString::number(pPPS->pic_size_in_map_units_minus1))));
+      // Display first few slice_group_id values
+      size_t displayCount = std::min((size_t)10, pPPS->slice_group_id.size());
+      for (size_t i = 0; i < displayCount; i++)
+      {
+        pppsItem->addChild(new QTreeWidgetItem(QStringList("slice_group_id[" + QString::number(i) + "] = " + QString::number(pPPS->slice_group_id[i]))));
+      }
+      if (pPPS->slice_group_id.size() > displayCount)
+      {
+        pppsItem->addChild(new QTreeWidgetItem(QStringList("... (" + QString::number(pPPS->slice_group_id.size() - displayCount) + " more entries)")));
+      }
+    }
+  }
+  
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("num_ref_idx_l0_default_active_minus1 = " + QString::number(pPPS->num_ref_idx_l0_default_active_minus1))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("num_ref_idx_l1_default_active_minus1 = " + QString::number(pPPS->num_ref_idx_l1_default_active_minus1))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("weighted_pred_flag = " + QString::number(pPPS->weighted_pred_flag))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("weighted_bipred_idc = " + QString::number(pPPS->weighted_bipred_idc))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("pic_init_qp_minus26 = " + QString::number(pPPS->pic_init_qp_minus26) + " (QP=" + QString::number(26 + pPPS->pic_init_qp_minus26) + ")")));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("pic_init_qs_minus26 = " + QString::number(pPPS->pic_init_qs_minus26))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("chroma_qp_index_offset = " + QString::number(pPPS->chroma_qp_index_offset))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("deblocking_filter_control_present_flag = " + QString::number(pPPS->deblocking_filter_control_present_flag))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("constrained_intra_pred_flag = " + QString::number(pPPS->constrained_intra_pred_flag))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("redundant_pic_cnt_present_flag = " + QString::number(pPPS->redundant_pic_cnt_present_flag))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("transform_8x8_mode_flag = " + QString::number(pPPS->transform_8x8_mode_flag))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("pic_scaling_matrix_present_flag = " + QString::number(pPPS->pic_scaling_matrix_present_flag))));
+  pppsItem->addChild(new QTreeWidgetItem(QStringList("second_chroma_qp_index_offset = " + QString::number(pPPS->second_chroma_qp_index_offset))));
+}
+
+void SyntaxViewer::createH264Slice(std::shared_ptr<H264::Slice> pSlice)
+{
+  QString sliceTypeStr = QString::fromStdString(H264::H264Utils::SliceTypeToString((H264::Slice::SliceType)pSlice->slice_type));
+  QTreeWidgetItem *psliceItem = new QTreeWidgetItem(QStringList("Slice (H.264) - " + sliceTypeStr));
+  addTopLevelItem(psliceItem);
+
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("first_mb_in_slice = " + QString::number(pSlice->first_mb_in_slice))));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("slice_type = " + QString::number(pSlice->slice_type) + " (" + sliceTypeStr + ")")));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("pic_parameter_set_id = " + QString::number(pSlice->pic_parameter_set_id))));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("colour_plane_id = " + QString::number(pSlice->colour_plane_id))));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("frame_num = " + QString::number(pSlice->frame_num))));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("field_pic_flag = " + QString::number(pSlice->field_pic_flag))));
+  
+  if (pSlice->field_pic_flag)
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("bottom_field_flag = " + QString::number(pSlice->bottom_field_flag))));
+  }
+  
+  if (pSlice->m_nalHeader.nal_unit_type == H264::NAL_IDR_SLICE)
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("idr_pic_id = " + QString::number(pSlice->idr_pic_id))));
+  }
+  
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("pic_order_cnt_lsb = " + QString::number(pSlice->pic_order_cnt_lsb))));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("delta_pic_order_cnt_bottom = " + QString::number(pSlice->delta_pic_order_cnt_bottom))));
+  
+  for (size_t i = 0; i < pSlice->delta_pic_order_cnt.size(); i++)
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("delta_pic_order_cnt[" + QString::number(i) + "] = " + QString::number(pSlice->delta_pic_order_cnt[i]))));
+  }
+  
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("redundant_pic_cnt = " + QString::number(pSlice->redundant_pic_cnt))));
+  
+  if (pSlice->slice_type == H264::Slice::B_SLICE || pSlice->slice_type == H264::Slice::B_SLICE_A)
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("direct_spatial_mv_pred_flag = " + QString::number(pSlice->direct_spatial_mv_pred_flag))));
+  }
+  
+  if (pSlice->slice_type == H264::Slice::P_SLICE || pSlice->slice_type == H264::Slice::P_SLICE_A ||
+      pSlice->slice_type == H264::Slice::SP_SLICE || pSlice->slice_type == H264::Slice::SP_SLICE_A ||
+      pSlice->slice_type == H264::Slice::B_SLICE || pSlice->slice_type == H264::Slice::B_SLICE_A)
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("num_ref_idx_active_override_flag = " + QString::number(pSlice->num_ref_idx_active_override_flag))));
+    
+    if (pSlice->num_ref_idx_active_override_flag)
+    {
+      psliceItem->addChild(new QTreeWidgetItem(QStringList("num_ref_idx_l0_active_minus1 = " + QString::number(pSlice->num_ref_idx_l0_active_minus1))));
+      
+      if (pSlice->slice_type == H264::Slice::B_SLICE || pSlice->slice_type == H264::Slice::B_SLICE_A)
+      {
+        psliceItem->addChild(new QTreeWidgetItem(QStringList("num_ref_idx_l1_active_minus1 = " + QString::number(pSlice->num_ref_idx_l1_active_minus1))));
+      }
+    }
+  }
+  
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("ref_pic_list_modification_flag_l0 = " + QString::number(pSlice->ref_pic_list_modification_flag_l0))));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("ref_pic_list_modification_flag_l1 = " + QString::number(pSlice->ref_pic_list_modification_flag_l1))));
+  
+  if (pSlice->m_nalHeader.nal_unit_type == H264::NAL_IDR_SLICE)
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("no_output_of_prior_pics_flag = " + QString::number(pSlice->no_output_of_prior_pics_flag))));
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("long_term_reference_flag = " + QString::number(pSlice->long_term_reference_flag))));
+  }
+  else
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("adaptive_ref_pic_marking_mode_flag = " + QString::number(pSlice->adaptive_ref_pic_marking_mode_flag))));
+  }
+  
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("cabac_init_idc = " + QString::number(pSlice->cabac_init_idc))));
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("slice_qp_delta = " + QString::number(pSlice->slice_qp_delta))));
+  
+  if (pSlice->slice_type == H264::Slice::SP_SLICE || pSlice->slice_type == H264::Slice::SP_SLICE_A ||
+      pSlice->slice_type == H264::Slice::SI_SLICE || pSlice->slice_type == H264::Slice::SI_SLICE_A)
+  {
+    if (pSlice->slice_type == H264::Slice::SP_SLICE || pSlice->slice_type == H264::Slice::SP_SLICE_A)
+    {
+      psliceItem->addChild(new QTreeWidgetItem(QStringList("sp_for_switch_flag = " + QString::number(pSlice->sp_for_switch_flag))));
+    }
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("slice_qs_delta = " + QString::number(pSlice->slice_qs_delta))));
+  }
+  
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("disable_deblocking_filter_idc = " + QString::number(pSlice->disable_deblocking_filter_idc))));
+  
+  if (pSlice->disable_deblocking_filter_idc != 1)
+  {
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("slice_alpha_c0_offset_div2 = " + QString::number(pSlice->slice_alpha_c0_offset_div2))));
+    psliceItem->addChild(new QTreeWidgetItem(QStringList("slice_beta_offset_div2 = " + QString::number(pSlice->slice_beta_offset_div2))));
+  }
+  
+  psliceItem->addChild(new QTreeWidgetItem(QStringList("slice_group_change_cycle = " + QString::number(pSlice->slice_group_change_cycle))));
+}
+
+void SyntaxViewer::createH264AUD(std::shared_ptr<H264::AUD> pAUD)
+{
+  QTreeWidgetItem *paudItem = new QTreeWidgetItem(QStringList("AUD (H.264)"));
+  addTopLevelItem(paudItem);
+
+  QString picTypeDesc;
+  switch (pAUD->primary_pic_type)
+  {
+    case 0: picTypeDesc = "I"; break;
+    case 1: picTypeDesc = "I, P"; break;
+    case 2: picTypeDesc = "I, P, B"; break;
+    case 3: picTypeDesc = "SI"; break;
+    case 4: picTypeDesc = "SI, SP"; break;
+    case 5: picTypeDesc = "I, SI"; break;
+    case 6: picTypeDesc = "I, SI, P, SP"; break;
+    case 7: picTypeDesc = "I, SI, P, SP, B"; break;
+    default: picTypeDesc = "Unknown"; break;
+  }
+  
+  paudItem->addChild(new QTreeWidgetItem(QStringList("primary_pic_type = " + QString::number(pAUD->primary_pic_type) + " (" + picTypeDesc + ")")));
+}
+
+void SyntaxViewer::createH264SEI(std::shared_ptr<H264::SEI> pSEI)
+{
+  QTreeWidgetItem *pseiItem = new QTreeWidgetItem(QStringList("SEI (H.264)"));
+  addTopLevelItem(pseiItem);
+
+  pseiItem->addChild(new QTreeWidgetItem(QStringList("SEI payload size = " + QString::number(pSEI->sei_payload.size()))));
+  
+  // Display first few bytes of payload as hex
+  QString payloadHex = "";
+  size_t displayBytes = std::min((size_t)16, pSEI->sei_payload.size());
+  for (size_t i = 0; i < displayBytes; ++i)
+  {
+    payloadHex += QString("%1 ").arg(pSEI->sei_payload[i], 2, 16, QChar('0')).toUpper();
+  }
+  if (pSEI->sei_payload.size() > displayBytes)
+  {
+    payloadHex += "...";
+  }
+  pseiItem->addChild(new QTreeWidgetItem(QStringList("Payload (hex): " + payloadHex)));
 }

@@ -24,10 +24,13 @@
 #include "StreamInfoViewer.h"
 #include "HDRInfoViewer.h"
 #include "ProfileConformanceAnalyzer.h"
+#include "UnifiedWarningsViewer.h"
 
 #include "version_info.h"
 
 #include <HevcParser.h>
+#include <H264Parser.h>
+#include "VideoParser.h"
 
 MainWindow::MainWindow(QWidget *parent, Qt::WindowFlags flags):
   QMainWindow(parent, flags)
@@ -87,68 +90,163 @@ void MainWindow::process(const QString &fileName)
     return;
   }
 
-  HEVC::Parser *pparser = HEVC::Parser::create();
+  // Read the file header for codec detection
+  QByteArray headerData = file.read(1024);
+  file.seek(0);
+  
+  // Create a unified video parser
+  VideoParser videoParser;
+  VideoCodec codec = videoParser.detectCodec((const uint8_t*)headerData.data(), headerData.size());
+  
+  if (codec == VideoCodec::UNKNOWN)
+  {
+    QMessageBox::warning(this, "Codec Detection", "Unable to detect video codec. Trying HEVC as default.");
+    codec = VideoCodec::HEVC;
+  }
+  
+  if (!videoParser.setCodec(codec))
+  {
+    QMessageBox::critical(this, "Parser Error", "Failed to initialize parser for detected codec.");
+    return;
+  }
+  
   CentralWidget *pcntwgt = dynamic_cast<CentralWidget *>(centralWidget());
-  pparser -> addConsumer(pcntwgt -> m_pcomInfoViewer.data());
-  pparser -> addConsumer(dynamic_cast<WarningsViewer *> (m_pwarnViewer));
-  pparser -> addConsumer(dynamic_cast<StreamInfoViewer *> (m_pinfoViewer));
-  pparser -> addConsumer(dynamic_cast<HDRInfoViewer *> (m_phdrInfoViewer));
+  
+  // Check if the unified viewer is used
+  if (pcntwgt->m_punifiedComInfoViewer)
+  {
+    videoParser.addConsumer(pcntwgt->m_punifiedComInfoViewer.data());
+  }
+  else
+  {
+    // Fallback to the original HEVC viewer (only for HEVC)
+    if (codec == VideoCodec::HEVC)
+    {
+      HEVC::Parser *pparser = HEVC::Parser::create();
+      pparser->addConsumer(pcntwgt->m_pcomInfoViewer.data());
+      pparser->addConsumer(dynamic_cast<WarningsViewer *>(m_pwarnViewer));
+      pparser->addConsumer(dynamic_cast<StreamInfoViewer *>(m_pinfoViewer));
+      pparser->addConsumer(dynamic_cast<HDRInfoViewer *>(m_phdrInfoViewer));
+      
+      ProfileConformanceAnalyzer profConfAnalyzer;
+      profConfAnalyzer.m_pconsumer = dynamic_cast<WarningsViewer *>(m_pwarnViewer);
+      pparser->addConsumer(&profConfAnalyzer);
+      
+      // Process the file (original logic)
+      processWithHEVCParser(file, pparser);
+      HEVC::Parser::release(pparser);
+      return;
+    }
+    else
+    {
+      QMessageBox::critical(this, "Unsupported", "H.264 support requires unified viewer components.");
+      return;
+    }
+  }
+  
+  // Add the unified warnings viewer
+  UnifiedWarningsViewer* unifiedWarningsViewer = dynamic_cast<UnifiedWarningsViewer*>(m_pwarnViewer);
+  if (unifiedWarningsViewer)
+  {
+    videoParser.addConsumer(unifiedWarningsViewer);
+  }
 
-  ProfileConformanceAnalyzer profConfAnalyzer;
-  profConfAnalyzer.m_pconsumer = dynamic_cast<WarningsViewer *> (m_pwarnViewer);
-  pparser -> addConsumer(&profConfAnalyzer);
+  // Process the file using the unified video parser
+  processWithVideoParser(file, videoParser);
+}
 
+void MainWindow::processWithHEVCParser(QFile& file, HEVC::Parser* pparser)
+{
   std::size_t position = 0;
 
   QProgressBar *pprogressBar = new QProgressBar(NULL);
-  pprogressBar -> setWindowTitle("Opening...");
-  pprogressBar -> setMinimum(0);
-  pprogressBar -> setMaximum(100);
-  pprogressBar -> setValue(0);
+  pprogressBar->setWindowTitle("Opening HEVC file...");
+  pprogressBar->setMinimum(0);
+  pprogressBar->setMaximum(100);
+  pprogressBar->setValue(0);
 
   std::size_t fileSize = file.size();
 
-  Qt::WindowFlags flags = pprogressBar -> windowFlags();
+  Qt::WindowFlags flags = pprogressBar->windowFlags();
 
-  pprogressBar -> show();
+  pprogressBar->show();
 
   while(!file.atEnd())
   {
     QByteArray arr = file.read(4 * (1 << 20));
-    std::size_t parsed = pparser -> process((const uint8_t *)arr.data(), arr.size(), position);
+    std::size_t parsed = pparser->process((const uint8_t *)arr.data(), arr.size(), position);
     position += parsed;
     if(file.atEnd())
     {
-      break;
+      pprogressBar->setValue(100);
     }
-
-    file.seek(position);
-    pprogressBar -> setValue(position * 100 / fileSize);
-    QCoreApplication::processEvents();
-
-    if(!pprogressBar -> isVisible())
+    else
     {
-      break;
+      pprogressBar->setValue((int)(100.0 * position / fileSize));
+    }
+    QCoreApplication::processEvents();
+  }
+
+  pprogressBar->close();
+  delete pprogressBar;
+}
+
+void MainWindow::processWithVideoParser(QFile& file, VideoParser& videoParser)
+{
+  std::size_t position = 0;
+
+  QProgressBar *pprogressBar = new QProgressBar(NULL);
+  pprogressBar->setWindowTitle("Opening video file...");
+  pprogressBar->setMinimum(0);
+  pprogressBar->setMaximum(100);
+  pprogressBar->setValue(0);
+
+  std::size_t fileSize = file.size();
+
+  Qt::WindowFlags flags = pprogressBar->windowFlags();
+
+  pprogressBar->show();
+
+  int updateCounter = 0;
+  const int updateInterval = 10; // Update the UI every 10 data blocks
+
+  while(!file.atEnd())
+  {
+    // Increase the data block size to 8MB to improve performance
+    QByteArray arr = file.read(8 * (1 << 20));
+    std::size_t parsed = videoParser.process((const uint8_t *)arr.data(), arr.size(), position);
+    position += parsed;
+    
+    updateCounter++;
+    
+    // Reduce the UI update frequency to improve performance
+    if (updateCounter >= updateInterval || file.atEnd())
+    {
+      if(file.atEnd())
+      {
+        pprogressBar->setValue(100);
+      }
+      else
+      {
+        pprogressBar->setValue((int)(100.0 * position / fileSize));
+      }
+      QCoreApplication::processEvents();
+      updateCounter = 0;
+      
+      if(!pprogressBar->isVisible())
+      {
+        break;
+      }
     }
   }
 
-  if(pcntwgt -> m_pcomInfoViewer -> rowCount() > 0)
-  {
-    QString lastOffset = pcntwgt -> m_pcomInfoViewer -> item(pcntwgt -> m_pcomInfoViewer -> rowCount() - 1, 0) -> text();
-    std::size_t start = lastOffset.indexOf('(');
-    std::size_t end = lastOffset.lastIndexOf(')');
-    lastOffset = lastOffset.mid(start + 1);
-    lastOffset.remove(")");
-    std::size_t lastNalUOffset = lastOffset.toULongLong(NULL);
-    pcntwgt -> m_pcomInfoViewer -> item(pcntwgt -> m_pcomInfoViewer -> rowCount() - 1, 1) -> setText(QString::number(position - lastNalUOffset));
-  }
-
-  pcntwgt -> m_phexViewer -> setData((QHexView::DataStorage *)new QHexView::DataStorageFile(fileName));
-
-  pprogressBar -> close();
+  pprogressBar->close();
   delete pprogressBar;
 
-  HEVC::Parser::release(pparser);
+  CentralWidget *pcntwgt = dynamic_cast<CentralWidget *>(centralWidget());
+  if (pcntwgt && pcntwgt->m_phexViewer) {
+    pcntwgt->m_phexViewer->setData((QHexView::DataStorage *)new QHexView::DataStorageFile(file.fileName()));
+  }
 }
 
 

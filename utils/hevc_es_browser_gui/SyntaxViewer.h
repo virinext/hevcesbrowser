@@ -7,11 +7,14 @@
 
 #include <Hevc.h>
 #include <HevcParser.h>
+#include <H264.h>
+#include <H264Parser.h>
 
 #include <map>
 #include <memory>
 
 #include "types.h"
+#include "VideoParser.h"
 
 class SyntaxViewer: public QTreeWidget
 {
@@ -24,22 +27,34 @@ class SyntaxViewer: public QTreeWidget
 
   public slots:
     void onNalUChanged(std::shared_ptr<HEVC::NALUnit>, ParserInfo info);
+    void onH264NalUChanged(std::shared_ptr<H264::NALUnit>, H264::Parser::Info info);
+    void onVideoNalUChanged(std::shared_ptr<VideoNALUnit>, VideoParserInfo info);
 
     void setParameretsSets(const VPSMap &vpsMap,
                       const SPSMap &spsMap,
                       const PPSMap &ppsMap);
+    void setH264ParameterSets(const std::map<uint32_t, std::shared_ptr<H264::SPS>> &spsMap,
+                             const std::map<uint32_t, std::shared_ptr<H264::PPS>> &ppsMap);
 
   private slots:
     void onItemCollapsed(QTreeWidgetItem * item);
     void onItemExpanded(QTreeWidgetItem * item);
 
 private:
+    // HEVC methods
     void createVPS(std::shared_ptr<HEVC::VPS> pVPS);
     void createSPS(std::shared_ptr<HEVC::SPS> pSPS);
     void createPPS(std::shared_ptr<HEVC::PPS> pPPS);
     void createSlice(std::shared_ptr<HEVC::Slice> pSlice);
     void createAUD(std::shared_ptr<HEVC::AUD> pAUD);
     void createSEI(std::shared_ptr<HEVC::SEI> pSEI);
+    
+    // H264 methods
+    void createH264SPS(std::shared_ptr<H264::SPS> pSPS);
+    void createH264PPS(std::shared_ptr<H264::PPS> pPPS);
+    void createH264Slice(std::shared_ptr<H264::Slice> pSlice);
+    void createH264AUD(std::shared_ptr<H264::AUD> pAUD);
+    void createH264SEI(std::shared_ptr<H264::SEI> pSEI);
 
     void createProfileTierLevel(const HEVC::ProfileTierLevel &ptl, QTreeWidgetItem *pItem);
     void createVuiParameters(const HEVC::VuiParameters &vui, std::size_t maxNumSubLayersMinus1, QTreeWidgetItem *pItem);
@@ -75,9 +90,14 @@ private:
     void createContentLightLevelInfo(std::shared_ptr<HEVC::ContentLightLevelInfo> pSeiPayload, QTreeWidgetItem *pItem);
     void createAlternativeTransferCharacteristics(std::shared_ptr<HEVC::AlternativeTransferCharacteristics> pSeiPayload, QTreeWidgetItem *pItem);
 
+    // HEVC parameter sets
     std::map<uint32_t, std::shared_ptr<HEVC::VPS> >          m_vpsMap;
     std::map<uint32_t, std::shared_ptr<HEVC::SPS> >          m_spsMap;
     std::map<uint32_t, std::shared_ptr<HEVC::PPS> >          m_ppsMap;
+    
+    // H264 parameter sets
+    std::map<uint32_t, std::shared_ptr<H264::SPS> >          m_h264SpsMap;
+    std::map<uint32_t, std::shared_ptr<H264::PPS> >          m_h264PpsMap;
 
     class SyntaxViewerState
     {

@@ -180,6 +180,7 @@ void CommonInfoViewer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUnit, const 
 
 void CommonInfoViewer::onSelectionChanged(const QItemSelection & selected, const QItemSelection & deselected)
 {
+  (void)deselected;
   QModelIndexList idxs = selected.indexes();
 
   if(!idxs.empty())

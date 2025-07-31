@@ -9,6 +9,8 @@
 
 #include "CommonInfoViewer.h"
 #include "SyntaxViewer.h"
+#include "UnifiedCommonInfoViewer.h"
+#include "VideoParser.h"
 
 class CentralWidget: public QWidget
 {
@@ -19,6 +21,7 @@ class CentralWidget: public QWidget
     ~CentralWidget();
 
     QSharedPointer<CommonInfoViewer>               m_pcomInfoViewer;
+    QSharedPointer<UnifiedCommonInfoViewer>        m_punifiedComInfoViewer;
     QSharedPointer<SyntaxViewer>                   m_psyntaxViewer;
     QSharedPointer<QHexView>                       m_phexViewer;
 
@@ -29,6 +32,8 @@ class CentralWidget: public QWidget
 
   private slots:
     void setHexOffset(std::shared_ptr<HEVC::NALUnit>, ParserInfo);
+    void setUnifiedHexOffset(std::shared_ptr<VideoNALUnit>, VideoParserInfo);
+    void onUnifiedNaluSelected(std::shared_ptr<VideoNALUnit>, VideoParserInfo);
 
   private:
     QSplitter                                      *m_psplitterV;
