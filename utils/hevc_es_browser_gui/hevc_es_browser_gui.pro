@@ -12,7 +12,7 @@ CONFIG += c++11
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
-INCLUDEPATH += . ../../hevcparser/include/ ../common/ ../../external/QHexView/include/
+INCLUDEPATH += . ../../hevcparser/include/ ../../h264parser/include/ ../common/ ../../external/QHexView/include/
 
 gitinfo.commands = verinfo/verinfo.sh version version_info.h
 
@@ -29,6 +29,9 @@ HEADERS += CommonInfoViewer.h                            \
 	    StreamInfoViewer.h                               \
 	    HDRInfoViewer.h                                  \
 	    ProfileConformanceAnalyzer.h                     \
+	    VideoParser.h                                    \
+	    UnifiedCommonInfoViewer.h                        \
+	    UnifiedWarningsViewer.h                          \
 	    ../common/ConvToString.h                         \
 	    ../../external/QHexView/include/QHexView.h
 
@@ -41,10 +44,13 @@ SOURCES += CommonInfoViewer.cpp                          \
 	    StreamInfoViewer.cpp                             \
 	    HDRInfoViewer.cpp                                \
   	    ProfileConformanceAnalyzer.cpp                   \
+	    VideoParser.cpp                                  \
+	    UnifiedCommonInfoViewer.cpp                      \
+	    UnifiedWarningsViewer.cpp                        \
 	    ../common/ConvToString.cpp                       \
 	    ../../external/QHexView/src/QHexView.cpp
 
 
-LIBS += -lhevcparser
+LIBS += -lhevcparser -lh264parser
 QMAKE_LIBDIR += ../../build
 

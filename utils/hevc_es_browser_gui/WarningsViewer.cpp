@@ -9,6 +9,7 @@
 
 WarningsViewer::WarningsViewer(QWidget *pwgt)
 {
+  (void)pwgt;
   m_ptable = new QTableWidget(0, 2);
 
   QStringList labels;
@@ -39,6 +40,8 @@ WarningsViewer::WarningsViewer(QWidget *pwgt)
 
 void WarningsViewer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUnit, const HEVC::Parser::Info *pInfo)
 {
+  (void)pNALUnit;
+  (void)pInfo;
 }
 
 
