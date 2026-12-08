@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 2.8)
 
+option(USE_STATIC_BOOST "Use static Boost libraries" OFF)
+option(WITH_GUI "Compile GUI application" OFF)
+
+
+set(Boost_USE_STATIC_LIBS ${USE_STATIC_BOOST})
+set(Boost_USE_STATIC_RUNTIME OFF)
+
 set (BUILD_DIR
 	${CMAKE_CURRENT_SOURCE_DIR}/build
 )
@@ -18,6 +25,8 @@ if(MINGW)
 	#for workaround https://github.com/g-truc/glm/issues/300#issue-54185474%C2%A0
 	ADD_DEFINITIONS(-D__NO_INLINE__)
 endif()
+
+
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC")
 endif()
