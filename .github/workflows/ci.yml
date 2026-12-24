@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+
+jobs:
+  core-tests:
+    name: core + tests (linux)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libboost-test-dev wget
+
+      - name: Fetch test samples
+        working-directory: hevcparser/tests/samples
+        run: bash get_samples.sh
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-ci \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DWITH_TESTS=ON \
+            -DWITH_CONSOLE=OFF \
+            -DWITH_GUI=OFF
+
+      - name: Build
+        run: cmake --build build-ci --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build-ci -C Release --output-on-failure
