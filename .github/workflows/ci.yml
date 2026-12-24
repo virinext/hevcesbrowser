@@ -7,28 +7,45 @@ on:
 
 jobs:
   core-tests:
-    name: core + tests (linux)
-    runs-on: ubuntu-latest
+    name: core + tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install Boost (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++ libboost-test-dev wget
+          sudo apt-get install -y cmake g++ libboost-test-dev
 
-      - name: Fetch test samples
-        working-directory: hevcparser/tests/samples
-        run: bash get_samples.sh
+      - name: Install Boost (Windows)
+        if: runner.os == 'Windows'
+        run: vcpkg install boost-test:x64-windows
 
-      - name: Configure
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
         run: |
           cmake -S . -B build-ci \
             -DCMAKE_BUILD_TYPE=Release \
             -DWITH_TESTS=ON \
             -DWITH_CONSOLE=OFF \
             -DWITH_GUI=OFF
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build-ci `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DWITH_TESTS=ON `
+            -DWITH_CONSOLE=OFF `
+            -DWITH_GUI=OFF `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows
 
       - name: Build
         run: cmake --build build-ci --config Release --parallel
