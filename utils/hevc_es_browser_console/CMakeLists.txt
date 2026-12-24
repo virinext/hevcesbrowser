@@ -1,5 +1,3 @@
-project(hevcesbrowser_console)
-
 set(SOURCES
 	src/main.cpp
 	src/HEVCInfoWriter.cpp
@@ -7,19 +5,19 @@ set(SOURCES
 	../common/ConvToString.cpp
 )
 
-find_package(Boost COMPONENTS program_options system REQUIRED)
+find_package(Boost COMPONENTS program_options REQUIRED)
 
-include_directories(
-	${Boost_INCLUDE_DIRS}
-	${CMAKE_CURRENT_SOURCE_DIR}/../../hevcparser/include/
+add_executable(hevcesbrowser_console ${SOURCES})
+
+target_include_directories(hevcesbrowser_console PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/../common/
 )
 
-set(LIBS
+target_link_libraries(hevcesbrowser_console
 	hevcparser
 	${Boost_LIBRARIES}
 )
 
-add_executable(hevcesbrowser_console ${SOURCES})
-target_link_libraries(hevcesbrowser_console ${LIBS})
-add_dependencies(hevcesbrowser_console hevcparser)
+if(Boost_INCLUDE_DIRS)
+	target_include_directories(hevcesbrowser_console PRIVATE ${Boost_INCLUDE_DIRS})
+endif()

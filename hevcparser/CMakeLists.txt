@@ -1,12 +1,3 @@
-FIND_PACKAGE(Boost)
-
-include_directories(
-	include/
-	${Boost_INCLUDE_DIR}
-)
-
-
-
 set(SOURCES
 	src/HevcParser.cpp
 	src/Hevc.cpp
@@ -17,22 +8,27 @@ set(SOURCES
 
 add_library(hevcparser ${SOURCES})
 
-
-find_package(Boost COMPONENTS system unit_test_framework REQUIRED)
-
-set(TEST_SOURCES
-  tests/main.cpp
-  tests/Params.cpp
-  tests/Parsing.cpp
+target_include_directories(hevcparser
+	PUBLIC
+		${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-if(UNIX)
-	ADD_DEFINITIONS(-DBOOST_TEST_DYN_LINK)
+if(WITH_TESTS AND BUILD_TESTING)
+	find_package(Boost COMPONENTS unit_test_framework REQUIRED)
+
+	set(TEST_SOURCES
+		tests/main.cpp
+		tests/Params.cpp
+		tests/Parsing.cpp
+	)
+
+	add_executable(hevcparser_test ${TEST_SOURCES})
+	target_link_libraries(hevcparser_test hevcparser ${Boost_LIBRARIES})
+	target_include_directories(hevcparser_test PRIVATE ${Boost_INCLUDE_DIRS})
+
+	if(UNIX)
+		target_compile_definitions(hevcparser_test PRIVATE -DBOOST_TEST_DYN_LINK)
+	endif()
+
+	add_test(NAME hevcparser_test COMMAND hevcparser_test)
 endif()
-
-add_executable(hevcparser_test ${TEST_SOURCES})
-target_link_libraries(hevcparser_test hevcparser ${Boost_LIBRARIES})
-add_dependencies(hevcparser_test hevcparser)
-
-add_test(hevcparser_test ${BUILD_DIR}/hevcparser_test)
-enable_testing()
