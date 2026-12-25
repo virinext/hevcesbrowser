@@ -82,7 +82,7 @@ std::size_t HevcParserImpl::process(const uint8_t *pdata, std::size_t size, std:
   {
     parsed = size;
 
-    for(std::size_t i=0; i<3; i++)
+    for(std::size_t i=0; i<3 && i<size; i++)
     {
       if(pdata[size - i - 1] == 0)
         parsed--;
