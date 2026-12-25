@@ -254,12 +254,18 @@ void HEVCInfoAltWriter::writePPS(std::shared_ptr<HEVC::PPS> pPPS, std::ostream &
       out << "column_width_minus1 = { ";
       for(std::size_t i=0; i<pPPS -> num_tile_columns_minus1 - 1; i++)
         out << (int)  pPPS -> column_width_minus1[i] << ", ";
-      out << (int) pPPS -> column_width_minus1[pPPS -> num_tile_columns_minus1 - 1] << " }";
+      if(pPPS -> num_tile_columns_minus1 > 0)
+        out << (int) pPPS -> column_width_minus1[pPPS -> num_tile_columns_minus1 - 1] << " }";
+      else
+        out << "}";
 
       out << "num_tile_rows_minus1 = { ";
       for(std::size_t i=0; i<pPPS -> num_tile_rows_minus1 - 1; i++)
         out << (int)  pPPS -> row_height_minus1[i] << ", ";
-      out << (int) pPPS -> row_height_minus1[pPPS -> num_tile_rows_minus1 - 1] << " }";
+      if(pPPS -> num_tile_rows_minus1 > 0)
+        out << (int) pPPS -> row_height_minus1[pPPS -> num_tile_rows_minus1 - 1] << " }";
+      else
+        out << "}";
       out << "} ";
     }
 
