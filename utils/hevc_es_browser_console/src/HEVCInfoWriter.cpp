@@ -129,9 +129,9 @@ void HEVCInfoWriter::writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out
     for(std::size_t i=0; i<=pVPS -> vps_num_layer_sets_minus1; i++)
     {
       out << "\t\t" << "layer_id_included_flag[" << i << "] = { ";
-      for(std::size_t j=0; j<=pVPS -> vps_max_layer_id; j++)
+      for(std::size_t j=0; j<pVPS -> vps_max_layer_id; j++)
         out << pVPS -> layer_id_included_flag[i][j] << ",  ";
-      out << pVPS -> layer_id_included_flag[i][pVPS -> vps_max_layer_id - 1] << " } " << std::endl;
+      out << pVPS -> layer_id_included_flag[i][pVPS -> vps_max_layer_id] << " } " << std::endl;
     }
   }
 
@@ -331,7 +331,7 @@ void HEVCInfoWriter::writePPS(std::shared_ptr<HEVC::PPS> pPPS, std::ostream &out
       out << "\t" << "if( !uniform_spacing_flag )" << std::endl;
 
       out << "\t\t\t" << "column_width_minus1 = { " << std::endl;
-      for(std::size_t i=0; i<pPPS -> num_tile_columns_minus1 - 1; i++)
+      for(std::size_t i=0; i + 1 < pPPS -> num_tile_columns_minus1; i++)
         out << (int)  pPPS -> column_width_minus1[i] << ", ";
       if(pPPS -> num_tile_columns_minus1 > 0)
         out << (int) pPPS -> column_width_minus1[pPPS -> num_tile_columns_minus1 - 1] << " }" << std::endl;
@@ -339,7 +339,7 @@ void HEVCInfoWriter::writePPS(std::shared_ptr<HEVC::PPS> pPPS, std::ostream &out
         out << "}" << std::endl;
 
       out << "\t\t\t" << "num_tile_rows_minus1 = { " << std::endl;
-      for(std::size_t i=0; i<pPPS -> num_tile_rows_minus1 - 1; i++)
+      for(std::size_t i=0; i + 1 < pPPS -> num_tile_rows_minus1; i++)
         out << (int)  pPPS -> row_height_minus1[i] << ", ";
       if(pPPS -> num_tile_rows_minus1 > 0)
         out << (int) pPPS -> row_height_minus1[pPPS -> num_tile_rows_minus1 - 1] << " }" << std::endl;
