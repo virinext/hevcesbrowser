@@ -27,6 +27,8 @@ class HEVCInfoAltWriter: public HEVCInfoWriter
     virtual void writeSubLayerHrdParameters(const HEVC::SubLayerHrdParameters &slhrd, uint8_t sub_pic_hrd_params_present_flag, std::ostream &out);
     virtual void writeShortTermRefPicSet(std::size_t stRpsIdx, std::size_t num_short_term_ref_pic_sets, const std::vector<HEVC::ShortTermRefPicSet> &refPicSets, std::ostream &out);
     virtual void writeVuiParameters(const HEVC::VuiParameters &vui, std::size_t sps_max_sub_layers_minus1, std::ostream &out);
+
+    virtual void writeWarnings(std::ostream& out);
 };
 
 #endif

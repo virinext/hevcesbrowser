@@ -6,12 +6,13 @@
 #include <vector>
 #include <map>
 #include <ostream>
+#include <string>
 
 class HEVCInfoWriter: public HEVC::Parser::Consumer
 {
   public:
     virtual void onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUnit, const HEVC::Parser::Info *pInfo);
-    virtual void onWarning(const std::string &warning, const HEVC::Parser::Info *pInfo, HEVC::Parser::WarningType) {};
+    virtual void onWarning(const std::string &warning, const HEVC::Parser::Info *pInfo, HEVC::Parser::WarningType);
 
     void write(std::ostream &out);
 
@@ -37,7 +38,11 @@ class HEVCInfoWriter: public HEVC::Parser::Consumer
     virtual void writeShortTermRefPicSet(std::size_t stRpsIdx, std::size_t num_short_term_ref_pic_sets, const std::vector<HEVC::ShortTermRefPicSet> &refPicSets, std::ostream &out, const std::string &prefix);
     virtual void writeVuiParameters(const HEVC::VuiParameters &vui, std::size_t sps_max_sub_layers_minus1, std::ostream &out, const std::string &prefix);
 
+    virtual void writeWarnings(std::ostream &out);
+
     std::vector<NALUInfo>    m_nalus;
+
+    std::vector<std::string> m_warnings;
 
     std::map<uint32_t, std::shared_ptr<HEVC::VPS> >          m_vpsMap;
     std::map<uint32_t, std::shared_ptr<HEVC::SPS> >          m_spsMap;

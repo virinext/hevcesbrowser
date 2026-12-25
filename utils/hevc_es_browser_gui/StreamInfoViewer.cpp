@@ -52,6 +52,9 @@ void StreamInfoViewer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUnit, const 
     {
       std::shared_ptr<HEVC::Slice> pSlice = std::dynamic_pointer_cast<HEVC::Slice>(pNALUnit);
 
+      if(pSlice -> m_processFailed)
+        break;
+
       if(pSlice -> dependent_slice_segment_flag)
       {
         switch(m_prevSliceType)

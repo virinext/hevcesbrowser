@@ -3,6 +3,7 @@
 #include <QStringList>
 #include <QString>
 #include <QSettings>
+#include <QColor>
 #include <QDebug>
 
 #include <ConvToString.h>
@@ -174,6 +175,13 @@ void CommonInfoViewer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUnit, const 
     default:
       setItem(row, 3, new QTableWidgetItem(""));
   };
+
+  if(pNALUnit -> m_processFailed)
+  {
+    QColor gray(128, 128, 128);
+    for(int col = 0; col < columnCount(); col++)
+      item(row, col) -> setForeground(gray);
+  }
 }
 
 

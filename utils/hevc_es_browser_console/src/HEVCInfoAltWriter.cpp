@@ -7,6 +7,17 @@
 
 using namespace HEVC;
 
+void HEVCInfoAltWriter::writeWarnings(std::ostream &out)
+{
+  if(m_warnings.empty())
+    return;
+
+  out << "warnings { count: " << m_warnings.size();
+  for(std::size_t i = 0; i < m_warnings.size(); i++)
+    out << " warning { message: \"" << m_warnings[i] << "\" }";
+  out << " }";
+}
+
 void HEVCInfoAltWriter::writeNALHeader(const NALUInfo& naluInfo, std::ostream &out)
 {
   out << "offset: " << std::hex << "0x" << naluInfo.m_info.m_position << std::dec << " ";
@@ -297,6 +308,9 @@ void HEVCInfoAltWriter::writePPS(std::shared_ptr<HEVC::PPS> pPPS, std::ostream &
 
 void HEVCInfoAltWriter::writeSlice(std::shared_ptr<HEVC::Slice> pSlice, std::ostream &out)
 {
+  if(pSlice -> m_processFailed)
+    return;
+
   std::shared_ptr<PPS> pPPS = m_ppsMap[pSlice -> slice_pic_parameter_set_id];
   if(!pPPS)
     return;

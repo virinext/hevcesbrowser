@@ -16,8 +16,25 @@ void HEVCInfoWriter::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUnit, const HE
   m_nalus.push_back(nalUInfo);
 }
 
+void HEVCInfoWriter::onWarning(const std::string &warning, const HEVC::Parser::Info *, HEVC::Parser::WarningType)
+{
+  m_warnings.push_back(warning);
+}
+
+void HEVCInfoWriter::writeWarnings(std::ostream &out)
+{
+  if(!m_warnings.empty())
+  {
+    out << "Warnings (count = " << m_warnings.size() << "):" << std::endl;
+    for(std::size_t i = 0; i < m_warnings.size(); i++)
+      out << "\t" << m_warnings[i] << std::endl;
+  }
+}
+
 void HEVCInfoWriter::write(std::ostream &out)
 {
+  writeWarnings(out);
+
   out << "Syntax elements (count = " << m_nalus.size() << "):" << std::endl;
   for(std::size_t i=0; i<m_nalus.size(); i++)
   {
@@ -372,6 +389,9 @@ void HEVCInfoWriter::writePPS(std::shared_ptr<HEVC::PPS> pPPS, std::ostream &out
 
 void HEVCInfoWriter::writeSlice(std::shared_ptr<HEVC::Slice> pSlice, std::ostream &out)
 {
+  if(pSlice -> m_processFailed)
+    return;
+
   std::shared_ptr<PPS> pPPS = m_ppsMap[pSlice -> slice_pic_parameter_set_id];
   if(!pPPS)
     return;
