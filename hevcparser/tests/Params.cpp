@@ -25,7 +25,7 @@ namespace
     ptl.toDefault();
     ptl.general_profile_idc = idc;
 
-    if(idc != 0)
+    if(idc != 0 && idc < 32)
       ptl.general_profile_compatibility_flag[idc] = 1;
 
     return ptl;

@@ -3391,7 +3391,7 @@ namespace
     uint8_t compat[32];
     memcpy(compat, p.compat, sizeof(compat));
 
-    if(p.idc != 0)
+    if(p.idc != 0 && p.idc < 32)
       compat[p.idc] = 1;
 
     for(std::size_t i = 0; i < 32; i++)
