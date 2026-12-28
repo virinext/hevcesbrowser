@@ -4,6 +4,7 @@
 #include <QString>
 
 #include <HevcParser.h>
+#include <Hevc.h>
 
 #include <memory>
 #include <map>
@@ -22,7 +23,7 @@ class ProfileConformanceAnalyzer:
 
   protected:
     void sendWarning(const std::string &warning, const HEVC::Parser::Info *pInfo);
-    std::string profileName(uint32_t);
+    std::string profileName(const HEVC::ProfileTierLevel &ptl);
 
     std::vector<uint32_t> columnWidthInLumaSamples(std::shared_ptr<HEVC::PPS> pPPS);
     std::vector<uint32_t> rowHeightInLumaSamples(std::shared_ptr<HEVC::PPS> pPPS);
@@ -38,6 +39,7 @@ class ProfileConformanceAnalyzer:
 
 
     uint32_t        m_profile;
+    HEVC::ProfileTierLevel    m_ptl;
 
     std::map<uint32_t, std::shared_ptr<HEVC::VPS> >          m_vpsMap;
     std::map<uint32_t, std::shared_ptr<HEVC::SPS> >          m_spsMap;

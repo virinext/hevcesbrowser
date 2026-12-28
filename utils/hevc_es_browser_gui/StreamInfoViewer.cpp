@@ -1,5 +1,7 @@
 #include "StreamInfoViewer.h"
 
+#include <HevcUtils.h>
+
 #include <QSettings>
 
 #include <limits>
@@ -30,6 +32,8 @@ void StreamInfoViewer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUnit, const 
       m_profile = pVPS -> profile_tier_level.general_profile_idc;
       m_tier = pVPS -> profile_tier_level.general_tier_flag;
       m_level = pVPS -> profile_tier_level.general_level_idc;
+      m_ptl = pVPS -> profile_tier_level;
+      m_ptlPresent = true;
       break;
     }
 
@@ -117,6 +121,8 @@ void StreamInfoViewer::clear()
   m_profile = std::numeric_limits<std::size_t>::max();
   m_tier = std::numeric_limits<std::size_t>::max();
   m_level = std::numeric_limits<std::size_t>::max();
+  m_ptl.toDefault();
+  m_ptlPresent = false;
 }
 
 
@@ -150,26 +156,10 @@ void StreamInfoViewer::update()
   QString level;
   QString tier;
 
-  switch(m_profile)
-  {
-    case 1:
-      profile = "Main";
-      break;
-    case 2:
-      profile = "Main 10";
-      break;
-    case 3:
-      profile = "Main Still Picture";
-      break;
-
-    case std::numeric_limits<std::size_t>::max():
-      profile = "NOT PRESENT";
-      break;
-
-    default:
-      profile = QString::number(m_profile) + " (UNKNOWN)";
-      break;
-  }
+  if(!m_ptlPresent)
+    profile = "NOT PRESENT";
+  else
+    profile = QString::fromStdString(HEVC::profileName(m_ptl));
 
   switch(m_tier)
   {

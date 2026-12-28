@@ -980,8 +980,51 @@ ProfileTierLevel HevcParserImpl::processProfileTierLevel(std::size_t max_sub_lay
   ptl.general_interlaced_source_flag = bs.getBits(1);
   ptl.general_non_packed_constraint_flag = bs.getBits(1);
   ptl.general_frame_only_constraint_flag = bs.getBits(1);
-  bs.getBits(32);
-  bs.getBits(12);
+
+  //ITU-T H.265 7.3.3: the 44 bits below have a fixed total length for every profile
+  if(ptlExtensionPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+  {
+    ptl.general_max_12bit_constraint_flag = bs.getBits(1);
+    ptl.general_max_10bit_constraint_flag = bs.getBits(1);
+    ptl.general_max_8bit_constraint_flag = bs.getBits(1);
+    ptl.general_max_422chroma_constraint_flag = bs.getBits(1);
+    ptl.general_max_420chroma_constraint_flag = bs.getBits(1);
+    ptl.general_max_monochrome_constraint_flag = bs.getBits(1);
+    ptl.general_intra_constraint_flag = bs.getBits(1);
+    ptl.general_one_picture_only_constraint_flag = bs.getBits(1);
+    ptl.general_lower_bit_rate_constraint_flag = bs.getBits(1);
+
+    if(ptlMax14bitConstraintPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+    {
+      ptl.general_max_14bit_constraint_flag = bs.getBits(1);
+      //getBits() is used instead of skipBits() below: skipBits() handles emulation prevention bytes inconsistently (docs/known-issues.md)
+      bs.getBits(32);
+      bs.getBits(1); //general_reserved_zero_33bits
+    }
+    else
+    {
+      bs.getBits(32);
+      bs.getBits(2); //general_reserved_zero_34bits
+    }
+  }
+  else if(ptl.general_profile_idc == 2 || ptl.general_profile_compatibility_flag[2])
+  {
+    bs.getBits(7); //general_reserved_zero_7bits
+    ptl.general_one_picture_only_constraint_flag = bs.getBits(1);
+    bs.getBits(32);
+    bs.getBits(3); //general_reserved_zero_35bits
+  }
+  else
+  {
+    bs.getBits(32);
+    bs.getBits(11); //general_reserved_zero_43bits
+  }
+
+  if(ptlInbldFlagPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+    ptl.general_inbld_flag = bs.getBits(1);
+  else
+    bs.getBits(1); //general_reserved_zero_bit
+
   ptl.general_level_idc = bs.getBits(8);
 
   ptl.sub_layer_profile_present_flag.resize(max_sub_layers_minus1);
@@ -1008,6 +1051,17 @@ ProfileTierLevel HevcParserImpl::processProfileTierLevel(std::size_t max_sub_lay
   ptl.sub_layer_interlaced_source_flag.resize(max_sub_layers_minus1);
   ptl.sub_layer_non_packed_constraint_flag.resize(max_sub_layers_minus1);
   ptl.sub_layer_frame_only_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_max_12bit_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_max_10bit_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_max_8bit_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_max_422chroma_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_max_420chroma_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_max_monochrome_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_intra_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_one_picture_only_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_lower_bit_rate_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_max_14bit_constraint_flag.resize(max_sub_layers_minus1);
+  ptl.sub_layer_inbld_flag.resize(max_sub_layers_minus1);
   ptl.sub_layer_level_idc.resize(max_sub_layers_minus1);
 
   for(std::size_t i=0; i<max_sub_layers_minus1; i++)
@@ -1026,8 +1080,50 @@ ProfileTierLevel HevcParserImpl::processProfileTierLevel(std::size_t max_sub_lay
       ptl.sub_layer_interlaced_source_flag[i] = bs.getBits(1);
       ptl.sub_layer_non_packed_constraint_flag[i] = bs.getBits(1);
       ptl.sub_layer_frame_only_constraint_flag[i] = bs.getBits(1);
-      bs.getBits(32);
-      bs.getBits(12);
+
+      const uint8_t *psubCompat = ptl.sub_layer_profile_compatibility_flag[i].data();
+
+      if(ptlExtensionPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+      {
+        ptl.sub_layer_max_12bit_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_max_10bit_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_max_8bit_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_max_422chroma_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_max_420chroma_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_max_monochrome_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_intra_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_one_picture_only_constraint_flag[i] = bs.getBits(1);
+        ptl.sub_layer_lower_bit_rate_constraint_flag[i] = bs.getBits(1);
+
+        if(ptlMax14bitConstraintPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+        {
+          ptl.sub_layer_max_14bit_constraint_flag[i] = bs.getBits(1);
+          bs.getBits(32);
+          bs.getBits(1); //sub_layer_reserved_zero_33bits[i]
+        }
+        else
+        {
+          bs.getBits(32);
+          bs.getBits(2); //sub_layer_reserved_zero_34bits[i]
+        }
+      }
+      else if(ptl.sub_layer_profile_idc[i] == 2 || psubCompat[2])
+      {
+        bs.getBits(7); //sub_layer_reserved_zero_7bits[i]
+        ptl.sub_layer_one_picture_only_constraint_flag[i] = bs.getBits(1);
+        bs.getBits(32);
+        bs.getBits(3); //sub_layer_reserved_zero_35bits[i]
+      }
+      else
+      {
+        bs.getBits(32);
+        bs.getBits(11); //sub_layer_reserved_zero_43bits[i]
+      }
+
+      if(ptlInbldFlagPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+        ptl.sub_layer_inbld_flag[i] = bs.getBits(1);
+      else
+        bs.getBits(1); //sub_layer_reserved_zero_bit[i]
 
     }
 

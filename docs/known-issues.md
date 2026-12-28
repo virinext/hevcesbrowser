@@ -11,6 +11,20 @@
 
 ## Parser core
 
+- **`BitstreamReader::skipBits()` mishandles emulation prevention — VERIFIED.**
+  [`../hevcparser/src/BitstreamReader.cpp`](../hevcparser/src/BitstreamReader.cpp).
+  Unlike `getBit()`, the fractional-bit carry (`m_posBase++` in the `else`
+  branch) does not check for the `00 00 03` pattern, and the function performs
+  an unconditional EP check at entry even when positioned mid-byte. On real
+  streams where an emulation prevention byte falls at that boundary this
+  desynchronizes parsing (reproduced 2026-12-28: CLI hung/garbled on
+  `tests/samples/WPP_AND_TILE_10Bit422Test_HIGH_TP_444_10BIT_RExt_Apple_2_1_slice.bit`
+  while PTL reserved bits were skipped with `skipBits()`; switching the PTL
+  code to `getBits()` fixed it). Remaining caller: SEI payload skip in
+  `HevcParserImpl.cpp` (`bs.skipBits(payloadSize * 8)`) — potentially affected
+  on streams with EP bytes inside SEI payloads. Fix `skipBits()` itself (mirror
+  `getBit()` semantics) only together with a targeted test.
+
 - **`BitstreamReader::getBit()` byte advance** -
   [`../hevcparser/src/BitstreamReader.cpp`](../hevcparser/src/BitstreamReader.cpp).
   The carry into the next byte relies on `if (m_posInBase > CHAR_BIT)` after

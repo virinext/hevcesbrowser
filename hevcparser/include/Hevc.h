@@ -61,6 +61,17 @@ namespace HEVC
     uint8_t                general_interlaced_source_flag;
     uint8_t                general_non_packed_constraint_flag;
     uint8_t                general_frame_only_constraint_flag;
+    uint8_t                general_max_12bit_constraint_flag;
+    uint8_t                general_max_10bit_constraint_flag;
+    uint8_t                general_max_8bit_constraint_flag;
+    uint8_t                general_max_422chroma_constraint_flag;
+    uint8_t                general_max_420chroma_constraint_flag;
+    uint8_t                general_max_monochrome_constraint_flag;
+    uint8_t                general_intra_constraint_flag;
+    uint8_t                general_one_picture_only_constraint_flag;
+    uint8_t                general_lower_bit_rate_constraint_flag;
+    uint8_t                general_max_14bit_constraint_flag;
+    uint8_t                general_inbld_flag;
     uint8_t                general_level_idc;
     std::vector<uint8_t>   sub_layer_profile_present_flag;
     std::vector<uint8_t>   sub_layer_level_present_flag;
@@ -73,6 +84,17 @@ namespace HEVC
     std::vector<uint8_t>   sub_layer_interlaced_source_flag;
     std::vector<uint8_t>   sub_layer_non_packed_constraint_flag;
     std::vector<uint8_t>   sub_layer_frame_only_constraint_flag;
+    std::vector<uint8_t>   sub_layer_max_12bit_constraint_flag;
+    std::vector<uint8_t>   sub_layer_max_10bit_constraint_flag;
+    std::vector<uint8_t>   sub_layer_max_8bit_constraint_flag;
+    std::vector<uint8_t>   sub_layer_max_422chroma_constraint_flag;
+    std::vector<uint8_t>   sub_layer_max_420chroma_constraint_flag;
+    std::vector<uint8_t>   sub_layer_max_monochrome_constraint_flag;
+    std::vector<uint8_t>   sub_layer_intra_constraint_flag;
+    std::vector<uint8_t>   sub_layer_one_picture_only_constraint_flag;
+    std::vector<uint8_t>   sub_layer_lower_bit_rate_constraint_flag;
+    std::vector<uint8_t>   sub_layer_max_14bit_constraint_flag;
+    std::vector<uint8_t>   sub_layer_inbld_flag;
     std::vector<uint8_t>   sub_layer_level_idc;
 
     void toDefault();

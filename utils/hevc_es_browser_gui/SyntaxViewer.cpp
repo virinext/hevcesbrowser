@@ -1170,6 +1170,28 @@ void SyntaxViewer::createProfileTierLevel(const HEVC::ProfileTierLevel &ptl, QTr
   pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_interlaced_source_flag = " + QString::number(ptl.general_interlaced_source_flag))));
   pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_non_packed_constraint_flag = " + QString::number(ptl.general_non_packed_constraint_flag))));
   pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_frame_only_constraint_flag = " + QString::number(ptl.general_frame_only_constraint_flag))));
+
+  if(HEVC::ptlExtensionPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+  {
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_max_12bit_constraint_flag = " + QString::number(ptl.general_max_12bit_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_max_10bit_constraint_flag = " + QString::number(ptl.general_max_10bit_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_max_8bit_constraint_flag = " + QString::number(ptl.general_max_8bit_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_max_422chroma_constraint_flag = " + QString::number(ptl.general_max_422chroma_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_max_420chroma_constraint_flag = " + QString::number(ptl.general_max_420chroma_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_max_monochrome_constraint_flag = " + QString::number(ptl.general_max_monochrome_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_intra_constraint_flag = " + QString::number(ptl.general_intra_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_one_picture_only_constraint_flag = " + QString::number(ptl.general_one_picture_only_constraint_flag))));
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_lower_bit_rate_constraint_flag = " + QString::number(ptl.general_lower_bit_rate_constraint_flag))));
+
+    if(HEVC::ptlMax14bitConstraintPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+      pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_max_14bit_constraint_flag = " + QString::number(ptl.general_max_14bit_constraint_flag))));
+  }
+  else if(ptl.general_profile_idc == 2 || ptl.general_profile_compatibility_flag[2])
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_one_picture_only_constraint_flag = " + QString::number(ptl.general_one_picture_only_constraint_flag))));
+
+  if(HEVC::ptlInbldFlagPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+    pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_inbld_flag = " + QString::number(ptl.general_inbld_flag))));
+
   pPtlItem -> addChild(new QTreeWidgetItem(QStringList("general_level_idc = " + QString::number(ptl.general_level_idc))));
 
   if(ptl.sub_layer_profile_present_flag.size() == 0)
@@ -1244,6 +1266,29 @@ void SyntaxViewer::createProfileTierLevel(const HEVC::ProfileTierLevel &ptl, QTr
           pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_interlaced_source_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_interlaced_source_flag[i]))));
           pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_non_packed_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_non_packed_constraint_flag[i]))));
           pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_frame_only_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_frame_only_constraint_flag[i]))));
+
+          const uint8_t *psubCompat = ptl.sub_layer_profile_compatibility_flag[i].data();
+
+          if(HEVC::ptlExtensionPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+          {
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_max_12bit_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_max_12bit_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_max_10bit_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_max_10bit_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_max_8bit_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_max_8bit_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_max_422chroma_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_max_422chroma_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_max_420chroma_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_max_420chroma_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_max_monochrome_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_max_monochrome_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_intra_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_intra_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_one_picture_only_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_one_picture_only_constraint_flag[i]))));
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_lower_bit_rate_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_lower_bit_rate_constraint_flag[i]))));
+
+            if(HEVC::ptlMax14bitConstraintPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+              pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_max_14bit_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_max_14bit_constraint_flag[i]))));
+          }
+          else if(ptl.sub_layer_profile_idc[i] == 2 || psubCompat[2])
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_one_picture_only_constraint_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_one_picture_only_constraint_flag[i]))));
+
+          if(HEVC::ptlInbldFlagPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+            pitem -> addChild(new QTreeWidgetItem(QStringList("sub_layer_inbld_flag[" + QString::number(i) + "] = " + QString::number(ptl.sub_layer_inbld_flag[i]))));
         }
 
         if(ptl.sub_layer_level_present_flag[i])

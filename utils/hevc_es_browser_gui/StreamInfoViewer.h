@@ -6,6 +6,7 @@
 #include <QShowEvent>
 
 #include <HevcParser.h>
+#include <Hevc.h>
 
 class StreamInfoViewer:
   public QListWidget,
@@ -36,6 +37,9 @@ class StreamInfoViewer:
     std::size_t      m_profile;
     std::size_t      m_level;
     std::size_t      m_tier;
+
+    bool                     m_ptlPresent;
+    HEVC::ProfileTierLevel   m_ptl;
 
     HEVC::Slice::SliceType    m_prevSliceType;
 };

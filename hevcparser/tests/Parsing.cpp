@@ -3,9 +3,11 @@
 #include "Params.h"
 #include "Hevc.h"
 #include "HevcParser.h"
+#include "HevcUtils.h"
 
 #include <vector>
 #include <string>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 
@@ -2845,6 +2847,847 @@ BOOST_AUTO_TEST_CASE(HM2)
   BOOST_CHECK_EQUAL(pcri -> post_lut_target_value[2][0], 0);
   BOOST_CHECK_EQUAL(pcri -> post_lut_coded_value[2][1], 1023);
   BOOST_CHECK_EQUAL(pcri -> post_lut_target_value[2][1], 1023);
+}
+
+BOOST_AUTO_TEST_CASE(WPP_AND_TILE_10BIT422_HIGH_TP_444_14)
+{
+  Parser *pparser = Parser::create();
+
+  Consumer consumer;
+
+  pparser -> addConsumer(&consumer);
+
+  std::ifstream in(getSourceDir() + "/samples/WPP_AND_TILE_10Bit422Test_HIGH_TP_444_10BIT_RExt_Apple_2_1_slice.bit", std::ios::binary);
+
+  in.seekg(0, std::ios::end);
+  std::size_t size = (std::size_t) in.tellg();
+  in.seekg(0, std::ios::beg);
+
+  std::vector<char> data(size);
+  in.read(data.data(), size);
+  size = (std::size_t) in.gcount();
+  pparser -> process((const uint8_t *)data.data(), size);
+
+  pparser -> releaseConsumer(&consumer);
+
+  Parser::release(pparser);
+
+  BOOST_REQUIRE_EQUAL(consumer.m_nalus.size(), 5);
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[0].m_info.m_position, 0x0);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[0].m_pnalu -> getType(), NAL_VPS);
+
+  std::shared_ptr<VPS> pvps = std::static_pointer_cast<VPS>(consumer.m_nalus[0].m_pnalu);
+  BOOST_CHECK_EQUAL(pvps -> vps_video_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_layers_minus1, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_sub_layers_minus1, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_temporal_id_nesting_flag, 1);
+
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_space, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_tier_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_idc, 5);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_compatibility_flag[5], 1);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_compatibility_flag[4], 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_compatibility_flag[9], 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_progressive_source_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_interlaced_source_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_non_packed_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_frame_only_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_12bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_10bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_8bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_422chroma_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_420chroma_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_monochrome_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_intra_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_one_picture_only_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_lower_bit_rate_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_14bit_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_inbld_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_level_idc, 120);
+  BOOST_CHECK_EQUAL(profileName(pvps -> profile_tier_level), std::string("High Throughput 4:4:4 14"));
+  BOOST_CHECK_EQUAL(levelName(pvps -> profile_tier_level.general_level_idc), std::string("4"));
+
+  BOOST_CHECK_EQUAL(pvps -> vps_max_dec_pic_buffering_minus1[0], 4);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_num_reorder_pics[0], 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_latency_increase_plus1[0], 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_layer_id, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_num_layer_sets_minus1, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_timing_info_present_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_extension_flag, 0);
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[1].m_info.m_position, 0x1b);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[1].m_pnalu -> getType(), NAL_SPS);
+
+  std::shared_ptr<SPS> psps = std::static_pointer_cast<SPS>(consumer.m_nalus[1].m_pnalu);
+  BOOST_CHECK_EQUAL(psps -> sps_video_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_max_sub_layers_minus1, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_temporal_id_nesting_flag, 1);
+
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_profile_idc, 5);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_profile_compatibility_flag[5], 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_lower_bit_rate_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_14bit_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_inbld_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_level_idc, 120);
+  BOOST_CHECK_EQUAL(profileName(psps -> profile_tier_level), std::string("High Throughput 4:4:4 14"));
+
+  BOOST_CHECK_EQUAL(psps -> sps_seq_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(psps -> chroma_format_idc, 2);
+  BOOST_CHECK_EQUAL(psps -> pic_width_in_luma_samples, 1920);
+  BOOST_CHECK_EQUAL(psps -> pic_height_in_luma_samples, 1080);
+  BOOST_CHECK_EQUAL(psps -> conformance_window_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> conf_win_left_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> conf_win_right_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> conf_win_top_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> conf_win_bottom_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> bit_depth_luma_minus8, 2);
+  BOOST_CHECK_EQUAL(psps -> bit_depth_chroma_minus8, 2);
+  BOOST_CHECK_EQUAL(psps -> log2_max_pic_order_cnt_lsb_minus4, 4);
+  BOOST_CHECK_EQUAL(psps -> sps_max_dec_pic_buffering_minus1[0], 4);
+  BOOST_CHECK_EQUAL(psps -> sps_max_num_reorder_pics[0], 0);
+  BOOST_CHECK_EQUAL(psps -> sps_max_latency_increase_plus1[0], 0);
+  BOOST_CHECK_EQUAL(psps -> log2_min_luma_coding_block_size_minus3, 0);
+  BOOST_CHECK_EQUAL(psps -> log2_diff_max_min_luma_coding_block_size, 3);
+  BOOST_CHECK_EQUAL(psps -> log2_min_transform_block_size_minus2, 0);
+  BOOST_CHECK_EQUAL(psps -> log2_diff_max_min_transform_block_size, 3);
+  BOOST_CHECK_EQUAL(psps -> max_transform_hierarchy_depth_inter, 2);
+  BOOST_CHECK_EQUAL(psps -> max_transform_hierarchy_depth_intra, 2);
+  BOOST_CHECK_EQUAL(psps -> scaling_list_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> amp_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> sample_adaptive_offset_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> pcm_enabled_flag, 0);
+
+  BOOST_CHECK_EQUAL(psps -> num_short_term_ref_pic_sets, 14);
+  BOOST_CHECK_EQUAL(psps -> short_term_ref_pic_set.size(), 14);
+
+  const ShortTermRefPicSet &rps0 = psps -> short_term_ref_pic_set[0];
+  BOOST_CHECK_EQUAL(rps0.inter_ref_pic_set_prediction_flag, 0);
+  BOOST_CHECK_EQUAL(rps0.num_negative_pics, 4);
+  BOOST_CHECK_EQUAL(rps0.num_positive_pics, 0);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[0], 0);
+  BOOST_CHECK_EQUAL(rps0.used_by_curr_pic_s0_flag[0], 1);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[1], 3);
+  BOOST_CHECK_EQUAL(rps0.used_by_curr_pic_s0_flag[1], 1);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[2], 3);
+  BOOST_CHECK_EQUAL(rps0.used_by_curr_pic_s0_flag[2], 1);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[3], 3);
+  BOOST_CHECK_EQUAL(rps0.used_by_curr_pic_s0_flag[3], 1);
+
+  const ShortTermRefPicSet &rps1 = psps -> short_term_ref_pic_set[1];
+  BOOST_CHECK_EQUAL(rps1.inter_ref_pic_set_prediction_flag, 1);
+  BOOST_CHECK_EQUAL(rps1.delta_rps_sign, 1);
+  BOOST_CHECK_EQUAL(rps1.abs_delta_rps_minus1, 0);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag.size(), 5);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[0], 1);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[1], 1);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[2], 1);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[3], 0);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[4], 1);
+  BOOST_CHECK_EQUAL(rps1.use_delta_flag[3], 0);
+
+  const ShortTermRefPicSet &rps4 = psps -> short_term_ref_pic_set[4];
+  BOOST_CHECK_EQUAL(rps4.inter_ref_pic_set_prediction_flag, 0);
+  BOOST_CHECK_EQUAL(rps4.num_negative_pics, 1);
+  BOOST_CHECK_EQUAL(rps4.num_positive_pics, 0);
+  BOOST_CHECK_EQUAL(rps4.delta_poc_s0_minus1[0], 0);
+  BOOST_CHECK_EQUAL(rps4.used_by_curr_pic_s0_flag[0], 1);
+
+  const ShortTermRefPicSet &rps13 = psps -> short_term_ref_pic_set[13];
+  BOOST_CHECK_EQUAL(rps13.inter_ref_pic_set_prediction_flag, 0);
+  BOOST_CHECK_EQUAL(rps13.num_negative_pics, 0);
+  BOOST_CHECK_EQUAL(rps13.num_positive_pics, 0);
+
+  BOOST_CHECK_EQUAL(psps -> long_term_ref_pics_present_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_temporal_mvp_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> strong_intra_smoothing_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> vui_parameters_present_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_extension_flag, 1);
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[2].m_info.m_position, 0x4f);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[2].m_pnalu -> getType(), NAL_PPS);
+
+  std::shared_ptr<PPS> ppps = std::static_pointer_cast<PPS>(consumer.m_nalus[2].m_pnalu);
+  BOOST_CHECK_EQUAL(ppps -> pps_pic_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_seq_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(ppps -> dependent_slice_segments_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> output_flag_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> num_extra_slice_header_bits, 0);
+  BOOST_CHECK_EQUAL(ppps -> sign_data_hiding_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> cabac_init_present_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> num_ref_idx_l0_default_active_minus1, 3);
+  BOOST_CHECK_EQUAL(ppps -> num_ref_idx_l1_default_active_minus1, 3);
+  BOOST_CHECK_EQUAL(ppps -> init_qp_minus26, 0);
+  BOOST_CHECK_EQUAL(ppps -> constrained_intra_pred_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> transform_skip_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> cu_qp_delta_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_cb_qp_offset, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_cr_qp_offset, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_slice_chroma_qp_offsets_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> weighted_pred_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> weighted_bipred_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> transquant_bypass_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> tiles_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> entropy_coding_sync_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> num_tile_columns_minus1, 1);
+  BOOST_CHECK_EQUAL(ppps -> num_tile_rows_minus1, 0);
+  BOOST_CHECK_EQUAL(ppps -> uniform_spacing_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> loop_filter_across_tiles_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> pps_loop_filter_across_slices_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> deblocking_filter_control_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_scaling_list_data_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> lists_modification_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> log2_parallel_merge_level_minus2, 0);
+  BOOST_CHECK_EQUAL(ppps -> slice_segment_header_extension_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_extension_flag, 0);
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[3].m_info.m_position, 0x5b);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[3].m_pnalu -> getType(), NAL_IDR_W_RADL);
+
+  std::shared_ptr<Slice> pslice = std::static_pointer_cast<Slice>(consumer.m_nalus[3].m_pnalu);
+  BOOST_CHECK_EQUAL(pslice -> m_processFailed, false);
+  BOOST_CHECK_EQUAL(pslice -> first_slice_segment_in_pic_flag, 1);
+  BOOST_CHECK_EQUAL(pslice -> no_output_of_prior_pics_flag, 0);
+  BOOST_CHECK_EQUAL(pslice -> slice_pic_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(pslice -> dependent_slice_segment_flag, 0);
+  BOOST_CHECK_EQUAL(pslice -> slice_reserved_undetermined_flag.size(), 0);
+  BOOST_CHECK_EQUAL(pslice -> slice_type, HEVC::Slice::I_SLICE);
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[4].m_info.m_position, 0x9120);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[4].m_pnalu -> getType(), NAL_SEI_SUFFIX);
+
+  std::shared_ptr<SEI> psei = std::static_pointer_cast<SEI>(consumer.m_nalus[4].m_pnalu);
+  BOOST_REQUIRE_EQUAL(psei -> sei_message.size(), 1);
+  BOOST_CHECK_EQUAL(psei -> sei_message[0].last_payload_type_byte, 132); //DECODED_PICTURE_HASH
+  BOOST_CHECK_EQUAL(psei -> sei_message[0].last_payload_size_byte, 49);
+}
+
+BOOST_AUTO_TEST_CASE(BITDEPTH_A_REXT_MAIN_444_12)
+{
+  Parser *pparser = Parser::create();
+
+  Consumer consumer;
+
+  pparser -> addConsumer(&consumer);
+
+  std::ifstream in(getSourceDir() + "/samples/Bitdepth_A_RExt_Sony_1_1_slice.bit", std::ios::binary);
+
+  in.seekg(0, std::ios::end);
+  std::size_t size = (std::size_t) in.tellg();
+  in.seekg(0, std::ios::beg);
+
+  std::vector<char> data(size);
+  in.read(data.data(), size);
+  size = (std::size_t) in.gcount();
+  pparser -> process((const uint8_t *)data.data(), size);
+
+  pparser -> releaseConsumer(&consumer);
+
+  Parser::release(pparser);
+
+  BOOST_REQUIRE_EQUAL(consumer.m_nalus.size(), 5);
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[0].m_info.m_position, 0x0);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[0].m_pnalu -> getType(), NAL_VPS);
+
+  std::shared_ptr<VPS> pvps = std::static_pointer_cast<VPS>(consumer.m_nalus[0].m_pnalu);
+  BOOST_CHECK_EQUAL(pvps -> vps_video_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_layers_minus1, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_sub_layers_minus1, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_temporal_id_nesting_flag, 1);
+
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_space, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_tier_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_idc, 4);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_compatibility_flag[4], 1);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_profile_compatibility_flag[5], 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_progressive_source_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_interlaced_source_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_non_packed_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_frame_only_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_12bit_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_10bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_8bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_422chroma_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_420chroma_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_monochrome_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_intra_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_one_picture_only_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_lower_bit_rate_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_max_14bit_constraint_flag, 0); //not present for idc 4
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_inbld_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> profile_tier_level.general_level_idc, 123);
+  BOOST_CHECK_EQUAL(profileName(pvps -> profile_tier_level), std::string("Main 4:4:4 12"));
+  BOOST_CHECK_EQUAL(levelName(pvps -> profile_tier_level.general_level_idc), std::string("4.1"));
+
+  BOOST_CHECK_EQUAL(pvps -> vps_max_dec_pic_buffering_minus1[0], 4);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_num_reorder_pics[0], 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_latency_increase_plus1[0], 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_max_layer_id, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_num_layer_sets_minus1, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_timing_info_present_flag, 0);
+  BOOST_CHECK_EQUAL(pvps -> vps_extension_flag, 0);
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[1].m_info.m_position, 0x1b);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[1].m_pnalu -> getType(), NAL_SPS);
+
+  std::shared_ptr<SPS> psps = std::static_pointer_cast<SPS>(consumer.m_nalus[1].m_pnalu);
+  BOOST_CHECK_EQUAL(psps -> sps_video_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_max_sub_layers_minus1, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_temporal_id_nesting_flag, 1);
+
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_profile_idc, 4);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_12bit_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_lower_bit_rate_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_inbld_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_level_idc, 123);
+  BOOST_CHECK_EQUAL(profileName(psps -> profile_tier_level), std::string("Main 4:4:4 12"));
+
+  BOOST_CHECK_EQUAL(psps -> sps_seq_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(psps -> chroma_format_idc, 3);
+  BOOST_CHECK_EQUAL(psps -> separate_colour_plane_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> pic_width_in_luma_samples, 1920);
+  BOOST_CHECK_EQUAL(psps -> pic_height_in_luma_samples, 1080);
+  BOOST_CHECK_EQUAL(psps -> conformance_window_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> conf_win_left_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> conf_win_right_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> conf_win_top_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> conf_win_bottom_offset, 0);
+  BOOST_CHECK_EQUAL(psps -> bit_depth_luma_minus8, 4);
+  BOOST_CHECK_EQUAL(psps -> bit_depth_chroma_minus8, 0);
+  BOOST_CHECK_EQUAL(psps -> log2_max_pic_order_cnt_lsb_minus4, 4);
+  BOOST_CHECK_EQUAL(psps -> sps_max_dec_pic_buffering_minus1[0], 4);
+  BOOST_CHECK_EQUAL(psps -> sps_max_num_reorder_pics[0], 0);
+  BOOST_CHECK_EQUAL(psps -> sps_max_latency_increase_plus1[0], 0);
+  BOOST_CHECK_EQUAL(psps -> log2_min_luma_coding_block_size_minus3, 0);
+  BOOST_CHECK_EQUAL(psps -> log2_diff_max_min_luma_coding_block_size, 3);
+  BOOST_CHECK_EQUAL(psps -> log2_min_transform_block_size_minus2, 0);
+  BOOST_CHECK_EQUAL(psps -> log2_diff_max_min_transform_block_size, 3);
+  BOOST_CHECK_EQUAL(psps -> max_transform_hierarchy_depth_inter, 2);
+  BOOST_CHECK_EQUAL(psps -> max_transform_hierarchy_depth_intra, 2);
+  BOOST_CHECK_EQUAL(psps -> scaling_list_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> amp_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> sample_adaptive_offset_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> pcm_enabled_flag, 0);
+
+  BOOST_CHECK_EQUAL(psps -> num_short_term_ref_pic_sets, 14);
+  BOOST_CHECK_EQUAL(psps -> short_term_ref_pic_set.size(), 14);
+
+  const ShortTermRefPicSet &rps0 = psps -> short_term_ref_pic_set[0];
+  BOOST_CHECK_EQUAL(rps0.inter_ref_pic_set_prediction_flag, 0);
+  BOOST_CHECK_EQUAL(rps0.num_negative_pics, 4);
+  BOOST_CHECK_EQUAL(rps0.num_positive_pics, 0);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[0], 0);
+  BOOST_CHECK_EQUAL(rps0.used_by_curr_pic_s0_flag[0], 1);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[1], 3);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[2], 3);
+  BOOST_CHECK_EQUAL(rps0.delta_poc_s0_minus1[3], 3);
+  BOOST_CHECK_EQUAL(rps0.used_by_curr_pic_s0_flag[3], 1);
+
+  const ShortTermRefPicSet &rps1 = psps -> short_term_ref_pic_set[1];
+  BOOST_CHECK_EQUAL(rps1.inter_ref_pic_set_prediction_flag, 1);
+  BOOST_CHECK_EQUAL(rps1.delta_rps_sign, 1);
+  BOOST_CHECK_EQUAL(rps1.abs_delta_rps_minus1, 0);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag.size(), 5);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[0], 1);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[3], 0);
+  BOOST_CHECK_EQUAL(rps1.used_by_curr_pic_flag[4], 1);
+  BOOST_CHECK_EQUAL(rps1.use_delta_flag[3], 0);
+
+  const ShortTermRefPicSet &rps4 = psps -> short_term_ref_pic_set[4];
+  BOOST_CHECK_EQUAL(rps4.inter_ref_pic_set_prediction_flag, 0);
+  BOOST_CHECK_EQUAL(rps4.num_negative_pics, 1);
+  BOOST_CHECK_EQUAL(rps4.num_positive_pics, 0);
+
+  const ShortTermRefPicSet &rps13 = psps -> short_term_ref_pic_set[13];
+  BOOST_CHECK_EQUAL(rps13.inter_ref_pic_set_prediction_flag, 0);
+  BOOST_CHECK_EQUAL(rps13.num_negative_pics, 0);
+  BOOST_CHECK_EQUAL(rps13.num_positive_pics, 0);
+
+  BOOST_CHECK_EQUAL(psps -> long_term_ref_pics_present_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_temporal_mvp_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> strong_intra_smoothing_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> vui_parameters_present_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> sps_extension_flag, 1);
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[2].m_info.m_position, 0x50);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[2].m_pnalu -> getType(), NAL_PPS);
+
+  std::shared_ptr<PPS> ppps = std::static_pointer_cast<PPS>(consumer.m_nalus[2].m_pnalu);
+  BOOST_CHECK_EQUAL(ppps -> pps_pic_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_seq_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(ppps -> dependent_slice_segments_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> output_flag_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> num_extra_slice_header_bits, 0);
+  BOOST_CHECK_EQUAL(ppps -> sign_data_hiding_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> cabac_init_present_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> num_ref_idx_l0_default_active_minus1, 3);
+  BOOST_CHECK_EQUAL(ppps -> num_ref_idx_l1_default_active_minus1, 3);
+  BOOST_CHECK_EQUAL(ppps -> init_qp_minus26, 0);
+  BOOST_CHECK_EQUAL(ppps -> constrained_intra_pred_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> transform_skip_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> cu_qp_delta_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_cb_qp_offset, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_cr_qp_offset, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_slice_chroma_qp_offsets_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> weighted_pred_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> weighted_bipred_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> transquant_bypass_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> tiles_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> entropy_coding_sync_enabled_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> loop_filter_across_tiles_enabled_flag, 1); //inferred when tiles_enabled_flag = 0
+  BOOST_CHECK_EQUAL(ppps -> pps_loop_filter_across_slices_enabled_flag, 1);
+  BOOST_CHECK_EQUAL(ppps -> deblocking_filter_control_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_scaling_list_data_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> lists_modification_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> log2_parallel_merge_level_minus2, 0);
+  BOOST_CHECK_EQUAL(ppps -> slice_segment_header_extension_present_flag, 0);
+  BOOST_CHECK_EQUAL(ppps -> pps_extension_flag, 1); //RExt stream carries pps_range_extension (contents not parsed)
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[3].m_info.m_position, 0x5d);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[3].m_pnalu -> getType(), NAL_IDR_W_RADL);
+
+  std::shared_ptr<Slice> pslice = std::static_pointer_cast<Slice>(consumer.m_nalus[3].m_pnalu);
+  BOOST_CHECK_EQUAL(pslice -> m_processFailed, false);
+  BOOST_CHECK_EQUAL(pslice -> first_slice_segment_in_pic_flag, 1);
+  BOOST_CHECK_EQUAL(pslice -> no_output_of_prior_pics_flag, 0);
+  BOOST_CHECK_EQUAL(pslice -> slice_pic_parameter_set_id, 0);
+  BOOST_CHECK_EQUAL(pslice -> dependent_slice_segment_flag, 0);
+  BOOST_CHECK_EQUAL(pslice -> slice_reserved_undetermined_flag.size(), 0);
+  BOOST_CHECK_EQUAL(pslice -> slice_type, HEVC::Slice::I_SLICE);
+
+
+  BOOST_CHECK_EQUAL(consumer.m_nalus[4].m_info.m_position, 0x6863);
+  BOOST_CHECK_EQUAL(consumer.m_nalus[4].m_pnalu -> getType(), NAL_SEI_SUFFIX);
+
+  std::shared_ptr<SEI> psei = std::static_pointer_cast<SEI>(consumer.m_nalus[4].m_pnalu);
+  BOOST_REQUIRE_EQUAL(psei -> sei_message.size(), 1);
+  BOOST_CHECK_EQUAL(psei -> sei_message[0].last_payload_type_byte, 132); //DECODED_PICTURE_HASH
+  BOOST_CHECK_EQUAL(psei -> sei_message[0].last_payload_size_byte, 49);
+}
+
+BOOST_AUTO_TEST_SUITE_END();
+
+BOOST_AUTO_TEST_SUITE(ptl);
+
+namespace
+{
+  class RbspWriter
+  {
+    public:
+      void writeBits(uint32_t value, std::size_t n)
+      {
+        for(std::size_t i = n; i > 0; i--)
+          writeBit((value >> (i - 1)) & 1);
+      }
+
+      void writeUe(uint32_t value)
+      {
+        uint32_t v = value + 1;
+        std::size_t bits = 0;
+
+        for(uint32_t t = v; t; t >>= 1)
+          bits++;
+
+        for(std::size_t i = 1; i < bits; i++)
+          writeBit(0);
+
+        writeBits(v, bits);
+      }
+
+      void writeBit(uint32_t bit)
+      {
+        m_cur = (uint8_t)((m_cur << 1) | (bit & 1));
+        m_nbits++;
+
+        if(m_nbits == 8)
+        {
+          appendByte(m_cur);
+          m_cur = 0;
+          m_nbits = 0;
+        }
+      }
+
+      void writeTrailingBits()
+      {
+        writeBit(1);
+
+        while(m_nbits != 0)
+          writeBit(0);
+      }
+
+      const std::vector<uint8_t> &rbsp() const { return m_rbsp; }
+
+    private:
+      void appendByte(uint8_t b)
+      {
+        if(m_zeroCount >= 2 && b <= 3)
+        {
+          m_rbsp.push_back(0x03);
+          m_zeroCount = 0;
+        }
+
+        m_rbsp.push_back(b);
+
+        if(b == 0)
+          m_zeroCount++;
+        else
+          m_zeroCount = 0;
+      }
+
+      std::vector<uint8_t> m_rbsp;
+      uint8_t              m_cur = 0;
+      std::size_t          m_nbits = 0;
+      std::size_t          m_zeroCount = 0;
+  };
+
+  struct PtlParams
+  {
+    uint8_t idc = 0;
+    uint8_t compat[32] = {};
+    uint8_t max_12bit = 0;
+    uint8_t max_10bit = 0;
+    uint8_t max_8bit = 0;
+    uint8_t max_422chroma = 0;
+    uint8_t max_420chroma = 0;
+    uint8_t max_monochrome = 0;
+    uint8_t intra = 0;
+    uint8_t one_picture_only = 0;
+    uint8_t lower_bit_rate = 0;
+    uint8_t max_14bit = 0;
+    uint8_t level_idc = 120;
+  };
+
+  bool ptlIdcInSet(const PtlParams &p, uint8_t first, uint8_t last)
+  {
+    for(uint8_t j = first; j <= last; j++)
+      if(p.idc == j || p.compat[j])
+        return true;
+
+    return false;
+  }
+
+  //Builds a minimal syntactically valid SPS NAL unit (with start code) carrying the given PTL
+  std::vector<uint8_t> buildSpsNal(const PtlParams &p, bool subLayerRext = false)
+  {
+    RbspWriter w;
+
+    w.writeBits(0, 4); //sps_video_parameter_set_id
+    w.writeBits(subLayerRext ? 1 : 0, 3); //sps_max_sub_layers_minus1
+    w.writeBits(1, 1); //sps_temporal_id_nesting_flag
+
+    //profile_tier_level(1, sps_max_sub_layers_minus1)
+    w.writeBits(0, 2); //general_profile_space
+    w.writeBits(0, 1); //general_tier_flag
+    w.writeBits(p.idc, 5); //general_profile_idc
+
+    uint8_t compat[32];
+    memcpy(compat, p.compat, sizeof(compat));
+
+    if(p.idc != 0)
+      compat[p.idc] = 1;
+
+    for(std::size_t i = 0; i < 32; i++)
+      w.writeBits(compat[i], 1);
+
+    w.writeBits(1, 1); //general_progressive_source_flag
+    w.writeBits(0, 1); //general_interlaced_source_flag
+    w.writeBits(0, 1); //general_non_packed_constraint_flag
+    w.writeBits(1, 1); //general_frame_only_constraint_flag
+
+    if(ptlIdcInSet(p, 4, 11))
+    {
+      w.writeBits(p.max_12bit, 1);
+      w.writeBits(p.max_10bit, 1);
+      w.writeBits(p.max_8bit, 1);
+      w.writeBits(p.max_422chroma, 1);
+      w.writeBits(p.max_420chroma, 1);
+      w.writeBits(p.max_monochrome, 1);
+      w.writeBits(p.intra, 1);
+      w.writeBits(p.one_picture_only, 1);
+      w.writeBits(p.lower_bit_rate, 1);
+
+      if(ptlIdcInSet(p, 5, 5) || ptlIdcInSet(p, 9, 11))
+      {
+        w.writeBits(p.max_14bit, 1);
+        w.writeBits(0, 33);
+      }
+      else
+        w.writeBits(0, 34);
+    }
+    else if(p.idc == 2 || p.compat[2])
+    {
+      w.writeBits(0, 7);
+      w.writeBits(p.one_picture_only, 1);
+      w.writeBits(0, 35);
+    }
+    else
+      w.writeBits(0, 43);
+
+    w.writeBits(0, 1); //general_inbld_flag or general_reserved_zero_bit
+
+    w.writeBits(p.level_idc, 8); //general_level_idc
+
+    if(subLayerRext)
+    {
+      w.writeBits(1, 1); //sub_layer_profile_present_flag[0]
+      w.writeBits(1, 1); //sub_layer_level_present_flag[0]
+
+      for(std::size_t i = 1; i < 8; i++)
+        w.writeBits(0, 2); //reserved_zero_2bits[i]
+
+      w.writeBits(0, 2); //sub_layer_profile_space[0]
+      w.writeBits(0, 1); //sub_layer_tier_flag[0]
+      w.writeBits(4, 5); //sub_layer_profile_idc[0]
+
+      for(std::size_t i = 0; i < 32; i++)
+        w.writeBits(i == 4 ? 1 : 0, 1); //sub_layer_profile_compatibility_flag[0][i]
+
+      w.writeBits(1, 1); //sub_layer_progressive_source_flag[0]
+      w.writeBits(0, 1); //sub_layer_interlaced_source_flag[0]
+      w.writeBits(0, 1); //sub_layer_non_packed_constraint_flag[0]
+      w.writeBits(1, 1); //sub_layer_frame_only_constraint_flag[0]
+
+      //Main 4:4:4 10 constraint flags
+      w.writeBits(1, 1); //max_12bit
+      w.writeBits(1, 1); //max_10bit
+      w.writeBits(0, 1); //max_8bit
+      w.writeBits(0, 1); //max_422chroma
+      w.writeBits(0, 1); //max_420chroma
+      w.writeBits(0, 1); //max_monochrome
+      w.writeBits(0, 1); //intra
+      w.writeBits(0, 1); //one_picture_only
+      w.writeBits(1, 1); //lower_bit_rate
+      w.writeBits(0, 34);
+      w.writeBits(0, 1); //sub_layer_inbld_flag[0]
+      w.writeBits(153, 8); //sub_layer_level_idc[0]
+    }
+
+    w.writeUe(0); //sps_seq_parameter_set_id
+    w.writeUe(1); //chroma_format_idc
+    w.writeUe(64); //pic_width_in_luma_samples
+    w.writeUe(64); //pic_height_in_luma_samples
+    w.writeBits(0, 1); //conformance_window_flag
+    w.writeUe(2); //bit_depth_luma_minus8
+    w.writeUe(2); //bit_depth_chroma_minus8
+    w.writeUe(0); //log2_max_pic_order_cnt_lsb_minus4
+    w.writeBits(1, 1); //sps_sub_layer_ordering_info_present_flag
+
+    for(std::size_t i = 0; i <= (subLayerRext ? 1u : 0u); i++)
+    {
+      w.writeUe(0); //sps_max_dec_pic_buffering_minus1[i]
+      w.writeUe(0); //sps_max_num_reorder_pics[i]
+      w.writeUe(0); //sps_max_latency_increase_plus1[i]
+    }
+
+    w.writeUe(0); //log2_min_luma_coding_block_size_minus3
+    w.writeUe(3); //log2_diff_max_min_luma_coding_block_size
+    w.writeUe(0); //log2_min_transform_block_size_minus2
+    w.writeUe(2); //log2_diff_max_min_transform_block_size
+    w.writeUe(0); //max_transform_hierarchy_depth_inter
+    w.writeUe(0); //max_transform_hierarchy_depth_intra
+    w.writeBits(0, 1); //scaling_list_enabled_flag
+    w.writeBits(1, 1); //amp_enabled_flag
+    w.writeBits(0, 1); //sample_adaptive_offset_enabled_flag
+    w.writeBits(0, 1); //pcm_enabled_flag
+    w.writeUe(0); //num_short_term_ref_pic_sets
+    w.writeBits(0, 1); //long_term_ref_pics_present_flag
+    w.writeBits(0, 1); //sps_temporal_mvp_enabled_flag
+    w.writeBits(0, 1); //strong_intra_smoothing_enabled_flag
+    w.writeBits(0, 1); //vui_parameters_present_flag
+    w.writeBits(0, 1); //sps_extension_flag
+    w.writeTrailingBits();
+
+    std::vector<uint8_t> nal;
+    nal.push_back(0x00);
+    nal.push_back(0x00);
+    nal.push_back(0x00);
+    nal.push_back(0x01);
+    nal.push_back(0x42); //nal_unit_header: nal_unit_type = 33 (NAL_SPS), nuh_layer_id = 0
+    nal.push_back(0x01); //nuh_temporal_id_plus1 = 1
+
+    const std::vector<uint8_t> &rbsp = w.rbsp();
+    nal.insert(nal.end(), rbsp.begin(), rbsp.end());
+
+    return nal;
+  }
+
+  class WarningConsumer: public parsing::Consumer
+  {
+    public:
+      virtual void onWarning(const std::string &warning, const Parser::Info *pInfo, Parser::WarningType type)
+      {
+        m_warnings.push_back(warning);
+      }
+
+      std::vector<std::string> m_warnings;
+  };
+
+  std::shared_ptr<SPS> parseSingleSps(const std::vector<uint8_t> &nal, WarningConsumer &consumer)
+  {
+    Parser *pparser = Parser::create();
+    pparser -> addConsumer(&consumer);
+    pparser -> process(nal.data(), nal.size());
+    pparser -> releaseConsumer(&consumer);
+    Parser::release(pparser);
+
+    if(consumer.m_nalus.size() != 1)
+      return std::shared_ptr<SPS>();
+
+    if(consumer.m_nalus[0].m_pnalu -> getType() != NAL_SPS)
+      return std::shared_ptr<SPS>();
+
+    return std::static_pointer_cast<SPS>(consumer.m_nalus[0].m_pnalu);
+  }
+}
+
+BOOST_AUTO_TEST_CASE(MAIN_BASELINE_FIELDS)
+{
+  PtlParams p;
+  p.idc = 1;
+  p.level_idc = 123;
+
+  WarningConsumer consumer;
+  std::shared_ptr<SPS> psps = parseSingleSps(buildSpsNal(p), consumer);
+
+  BOOST_REQUIRE(psps);
+  BOOST_CHECK(consumer.m_warnings.empty());
+  BOOST_CHECK_EQUAL(consumer.m_nalus[0].m_pnalu -> m_processFailed, false);
+
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_profile_idc, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_level_idc, 123);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_12bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_10bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_8bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_422chroma_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_420chroma_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_monochrome_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_intra_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_one_picture_only_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_lower_bit_rate_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_14bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_inbld_flag, 0);
+  BOOST_CHECK_EQUAL(profileName(psps -> profile_tier_level), std::string("Main"));
+  BOOST_CHECK_EQUAL(levelName(psps -> profile_tier_level.general_level_idc), std::string("4.1"));
+}
+
+BOOST_AUTO_TEST_CASE(MAIN12_REXT)
+{
+  PtlParams p;
+  p.idc = 4;
+  p.max_12bit = 1;
+  p.max_422chroma = 1;
+  p.max_420chroma = 1;
+  p.lower_bit_rate = 1;
+  p.level_idc = 153;
+
+  WarningConsumer consumer;
+  std::shared_ptr<SPS> psps = parseSingleSps(buildSpsNal(p), consumer);
+
+  BOOST_REQUIRE(psps);
+  BOOST_CHECK(consumer.m_warnings.empty());
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_profile_idc, 4);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_12bit_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_10bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_8bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_422chroma_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_420chroma_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_monochrome_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_intra_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_lower_bit_rate_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_14bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(profileName(psps -> profile_tier_level), std::string("Main 12 / Main 4:2:2 12"));
+}
+
+BOOST_AUTO_TEST_CASE(MULTIVIEW_MAIN_10)
+{
+  PtlParams p;
+  p.idc = 6;
+  p.max_12bit = 1;
+  p.max_10bit = 1;
+  p.max_422chroma = 1;
+  p.max_420chroma = 1;
+  p.lower_bit_rate = 1;
+  p.level_idc = 153;
+
+  WarningConsumer consumer;
+  std::shared_ptr<SPS> psps = parseSingleSps(buildSpsNal(p), consumer);
+
+  BOOST_REQUIRE(psps);
+  BOOST_CHECK(consumer.m_warnings.empty());
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_8bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(profileName(psps -> profile_tier_level), std::string("Multiview Main 10"));
+}
+
+BOOST_AUTO_TEST_CASE(MAIN10_STILL_PICTURE)
+{
+  PtlParams p;
+  p.idc = 2;
+  p.one_picture_only = 1;
+
+  WarningConsumer consumer;
+  std::shared_ptr<SPS> psps = parseSingleSps(buildSpsNal(p), consumer);
+
+  BOOST_REQUIRE(psps);
+  BOOST_CHECK(consumer.m_warnings.empty());
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_one_picture_only_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_12bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(profileName(psps -> profile_tier_level), std::string("Main 10 Still Picture"));
+}
+
+BOOST_AUTO_TEST_CASE(SCREEN_EXTENDED_HT_14)
+{
+  PtlParams p;
+  p.idc = 11;
+  p.max_14bit = 1;
+  p.lower_bit_rate = 1;
+
+  WarningConsumer consumer;
+  std::shared_ptr<SPS> psps = parseSingleSps(buildSpsNal(p), consumer);
+
+  BOOST_REQUIRE(psps);
+  BOOST_CHECK(consumer.m_warnings.empty());
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_14bit_constraint_flag, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_max_12bit_constraint_flag, 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.general_inbld_flag, 0);
+  BOOST_CHECK_EQUAL(profileName(psps -> profile_tier_level), std::string("Screen-Extended High Throughput 4:4:4 14"));
+}
+
+BOOST_AUTO_TEST_CASE(SUB_LAYER_REXT)
+{
+  PtlParams p;
+  p.idc = 4;
+  p.max_12bit = 1;
+  p.max_422chroma = 1;
+  p.max_420chroma = 1;
+  p.lower_bit_rate = 1;
+
+  WarningConsumer consumer;
+  std::shared_ptr<SPS> psps = parseSingleSps(buildSpsNal(p, true), consumer);
+
+  BOOST_REQUIRE(psps);
+  BOOST_CHECK(consumer.m_warnings.empty());
+  BOOST_CHECK_EQUAL(psps -> sps_max_sub_layers_minus1, 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_profile_present_flag[0], 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_level_present_flag[0], 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_profile_idc[0], 4);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_max_12bit_constraint_flag[0], 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_max_10bit_constraint_flag[0], 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_max_8bit_constraint_flag[0], 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_max_422chroma_constraint_flag[0], 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_max_420chroma_constraint_flag[0], 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_lower_bit_rate_constraint_flag[0], 1);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_max_14bit_constraint_flag[0], 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_inbld_flag[0], 0);
+  BOOST_CHECK_EQUAL(psps -> profile_tier_level.sub_layer_level_idc[0], 153);
+  BOOST_CHECK_EQUAL(psps -> pic_width_in_luma_samples, 64);
 }
 
 BOOST_AUTO_TEST_SUITE_END();

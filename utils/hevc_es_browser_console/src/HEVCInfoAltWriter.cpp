@@ -280,7 +280,7 @@ void HEVCInfoAltWriter::writePPS(std::shared_ptr<HEVC::PPS> pPPS, std::ostream &
       out << "} ";
     }
 
-    out << "uniform_spacing_flag: " << (int) pPPS -> uniform_spacing_flag;
+    out << "loop_filter_across_tiles_enabled_flag: " << (int) pPPS -> loop_filter_across_tiles_enabled_flag;
     out << "} ";
   }
 
@@ -453,6 +453,28 @@ void HEVCInfoAltWriter::writeProfileTierLevel(const ProfileTierLevel &ptl, std::
   out << "general_interlaced_source_flag: " << (int) ptl.general_interlaced_source_flag << " ";
   out << "general_non_packed_constraint_flag: " << (int) ptl.general_non_packed_constraint_flag << " ";
   out << "general_frame_only_constraint_flag: " << (int) ptl.general_frame_only_constraint_flag << " ";
+
+  if(ptlExtensionPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+  {
+    out << "general_max_12bit_constraint_flag: " << (int) ptl.general_max_12bit_constraint_flag << " ";
+    out << "general_max_10bit_constraint_flag: " << (int) ptl.general_max_10bit_constraint_flag << " ";
+    out << "general_max_8bit_constraint_flag: " << (int) ptl.general_max_8bit_constraint_flag << " ";
+    out << "general_max_422chroma_constraint_flag: " << (int) ptl.general_max_422chroma_constraint_flag << " ";
+    out << "general_max_420chroma_constraint_flag: " << (int) ptl.general_max_420chroma_constraint_flag << " ";
+    out << "general_max_monochrome_constraint_flag: " << (int) ptl.general_max_monochrome_constraint_flag << " ";
+    out << "general_intra_constraint_flag: " << (int) ptl.general_intra_constraint_flag << " ";
+    out << "general_one_picture_only_constraint_flag: " << (int) ptl.general_one_picture_only_constraint_flag << " ";
+    out << "general_lower_bit_rate_constraint_flag: " << (int) ptl.general_lower_bit_rate_constraint_flag << " ";
+
+    if(ptlMax14bitConstraintPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+      out << "general_max_14bit_constraint_flag: " << (int) ptl.general_max_14bit_constraint_flag << " ";
+  }
+  else if(ptl.general_profile_idc == 2 || ptl.general_profile_compatibility_flag[2])
+    out << "general_one_picture_only_constraint_flag: " << (int) ptl.general_one_picture_only_constraint_flag << " ";
+
+  if(ptlInbldFlagPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+    out << "general_inbld_flag: " << (int) ptl.general_inbld_flag << " ";
+
   out << "general_level_idc: " << (int) ptl.general_level_idc << " ";
 
   std::size_t maxNumSubLayersMinus1 = ptl.sub_layer_profile_present_flag.size();
@@ -489,6 +511,30 @@ void HEVCInfoAltWriter::writeProfileTierLevel(const ProfileTierLevel &ptl, std::
       out << "sub_layer_interlaced_source_flag[" << i << "]: " << (int) ptl.sub_layer_interlaced_source_flag[i];
       out << "sub_layer_non_packed_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_non_packed_constraint_flag[i];
       out << "sub_layer_frame_only_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_frame_only_constraint_flag[i];
+
+      const uint8_t *psubCompat = ptl.sub_layer_profile_compatibility_flag[i].data();
+
+      if(ptlExtensionPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+      {
+        out << "sub_layer_max_12bit_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_max_12bit_constraint_flag[i];
+        out << "sub_layer_max_10bit_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_max_10bit_constraint_flag[i];
+        out << "sub_layer_max_8bit_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_max_8bit_constraint_flag[i];
+        out << "sub_layer_max_422chroma_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_max_422chroma_constraint_flag[i];
+        out << "sub_layer_max_420chroma_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_max_420chroma_constraint_flag[i];
+        out << "sub_layer_max_monochrome_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_max_monochrome_constraint_flag[i];
+        out << "sub_layer_intra_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_intra_constraint_flag[i];
+        out << "sub_layer_one_picture_only_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_one_picture_only_constraint_flag[i];
+        out << "sub_layer_lower_bit_rate_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_lower_bit_rate_constraint_flag[i];
+
+        if(ptlMax14bitConstraintPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+          out << "sub_layer_max_14bit_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_max_14bit_constraint_flag[i];
+      }
+      else if(ptl.sub_layer_profile_idc[i] == 2 || psubCompat[2])
+        out << "sub_layer_one_picture_only_constraint_flag[" << i << "]: " << (int) ptl.sub_layer_one_picture_only_constraint_flag[i];
+
+      if(ptlInbldFlagPresent(ptl.sub_layer_profile_idc[i], psubCompat))
+        out << "sub_layer_inbld_flag[" << i << "]: " << (int) ptl.sub_layer_inbld_flag[i];
+
       out << "} ";
     }
 
@@ -630,7 +676,16 @@ void HEVCInfoAltWriter::writeShortTermRefPicSet(std::size_t stRpsIdx, std::size_
     out << "abs_delta_rps_minus1: " << (int) refPicSets[stRpsIdx].abs_delta_rps_minus1;
 
     std::size_t RefRpsIdx = stRpsIdx - (rpset.delta_idx_minus1+1);
-    std::size_t NumDeltaPocs = refPicSets[RefRpsIdx].num_negative_pics + refPicSets[RefRpsIdx].num_negative_pics;
+    std::size_t NumDeltaPocs = 0;
+
+    if(refPicSets[RefRpsIdx].inter_ref_pic_set_prediction_flag)
+    {
+      for(std::size_t j=0; j<refPicSets[RefRpsIdx].used_by_curr_pic_flag.size(); j++)
+        if(refPicSets[RefRpsIdx].used_by_curr_pic_flag[j] || refPicSets[RefRpsIdx].use_delta_flag[j])
+          NumDeltaPocs++;
+    }
+    else
+      NumDeltaPocs = refPicSets[RefRpsIdx].num_negative_pics + refPicSets[RefRpsIdx].num_positive_pics;
 
     out << "for( j = 0; j <= NumDeltaPocs[ RefRpsIdx ]; j++ )";
     for(std::size_t i=0; i<=NumDeltaPocs; i++ )

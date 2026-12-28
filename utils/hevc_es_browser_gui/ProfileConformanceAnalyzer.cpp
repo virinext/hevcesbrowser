@@ -1,5 +1,7 @@
 #include "ProfileConformanceAnalyzer.h"
 
+#include <HevcUtils.h>
+
 #include <limits>
 #include <string>
 #include <sstream>
@@ -10,35 +12,13 @@ ProfileConformanceAnalyzer::ProfileConformanceAnalyzer():
   m_pconsumer(NULL)
   ,m_profile(std::numeric_limits<uint32_t>::max())
 {
-
+  m_ptl.toDefault();
 }
 
 
-std::string ProfileConformanceAnalyzer::profileName(uint32_t profile)
+std::string ProfileConformanceAnalyzer::profileName(const HEVC::ProfileTierLevel &ptl)
 {
-  std::string name;
-  switch(profile)
-  {
-    case 1:
-      name = "Main";
-      break;
-    case 2:
-      name = "Main 10";
-      break;
-    case 3:
-      name = "Main Still Picture";
-      break;
-
-    case std::numeric_limits<uint32_t>::max():
-      name = "NOT PRESENT";
-      break;
-
-    default:
-      name = "UNKNOWN";
-      break;
-  }
-
-  return name;
+  return HEVC::profileName(ptl);
 }
 
 
@@ -150,14 +130,15 @@ void ProfileConformanceAnalyzer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUn
       {
         std::stringstream ss;
         ss <<  "Profile was changed from "
-           << m_profile << " (" << profileName(m_profile) << ") "
+           << m_profile << " (" << profileName(m_ptl) << ") "
            << "to "
-           << pVPS -> profile_tier_level.general_profile_idc << " (" << profileName(pVPS -> profile_tier_level.general_profile_idc) <<  ") ";
+           << pVPS -> profile_tier_level.general_profile_idc << " (" << profileName(pVPS -> profile_tier_level) <<  ") ";
 
         sendWarning(ss.str(), pInfo);
       }
 
       m_profile = pVPS -> profile_tier_level.general_profile_idc;
+      m_ptl = pVPS -> profile_tier_level;
 
       m_vpsMap[pVPS -> vps_video_parameter_set_id] = pVPS;
 
@@ -172,14 +153,15 @@ void ProfileConformanceAnalyzer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUn
       {
         std::stringstream ss;
         ss << "Profile was changed from "
-          << m_profile << " (" << profileName(m_profile) << ") "
+          << m_profile << " (" << profileName(m_ptl) << ") "
           << "to "
-          << pSPS -> profile_tier_level.general_profile_idc << " (" << profileName(pSPS -> profile_tier_level.general_profile_idc) << ") ";
+          << pSPS -> profile_tier_level.general_profile_idc << " (" << profileName(pSPS -> profile_tier_level) << ") ";
 
         sendWarning(ss.str(), pInfo);
       }
 
       m_profile = pSPS -> profile_tier_level.general_profile_idc;
+      m_ptl = pSPS -> profile_tier_level;
 
       m_spsMap[pSPS -> sps_seq_parameter_set_id] = pSPS;
 
