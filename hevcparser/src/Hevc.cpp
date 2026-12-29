@@ -1078,9 +1078,12 @@ void SPS::toDefault()
 {
   sps_video_parameter_set_id = 0;
   sps_max_sub_layers_minus1 = 0;
+  multi_layer_ext_sps_flag = 0;
   sps_temporal_id_nesting_flag = 0;
   profile_tier_level.toDefault();
   sps_seq_parameter_set_id = 0;
+  update_rep_format_flag = 0;
+  sps_rep_format_idx = 0;
   chroma_format_idc = 0;
   separate_colour_plane_flag = 0;
   pic_width_in_luma_samples = 0;
@@ -1104,6 +1107,8 @@ void SPS::toDefault()
   max_transform_hierarchy_depth_inter = 0;
   max_transform_hierarchy_depth_intra = 0;
   scaling_list_enabled_flag = 0;
+  sps_infer_scaling_list_flag = 0;
+  sps_scaling_list_ref_layer_id = 0;
   scaling_list_data.toDefault();
   sps_scaling_list_data_present_flag = 0;
   amp_enabled_flag = 0;

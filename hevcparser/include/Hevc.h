@@ -737,10 +737,13 @@ namespace HEVC
     public:
       SPS();
       uint8_t                  sps_video_parameter_set_id;
-      uint8_t                  sps_max_sub_layers_minus1;
+      uint8_t                  sps_max_sub_layers_minus1; //sps_ext_or_max_sub_layers_minus1 when nuh_layer_id != 0 (F.7.3.2.2.1)
+      uint8_t                  multi_layer_ext_sps_flag; //derived: nuh_layer_id != 0 && sps_ext_or_max_sub_layers_minus1 == 7
       uint8_t                  sps_temporal_id_nesting_flag;
       ProfileTierLevel         profile_tier_level;
       uint32_t                 sps_seq_parameter_set_id;
+      uint8_t                  update_rep_format_flag;
+      uint8_t                  sps_rep_format_idx;
       uint32_t                 chroma_format_idc;
       uint8_t                  separate_colour_plane_flag;
       uint32_t                 pic_width_in_luma_samples;
@@ -764,6 +767,8 @@ namespace HEVC
       uint32_t                 max_transform_hierarchy_depth_inter;
       uint32_t                 max_transform_hierarchy_depth_intra;
       uint8_t                  scaling_list_enabled_flag;
+      uint8_t                  sps_infer_scaling_list_flag;
+      uint8_t                  sps_scaling_list_ref_layer_id;
       uint8_t                  sps_scaling_list_data_present_flag;
       ScalingListData          scaling_list_data;
       uint8_t                  amp_enabled_flag;

@@ -56,9 +56,9 @@ void HEVCInfoAltWriter::writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &
 
   if(pVPS -> vps_num_layer_sets_minus1 != 0)
   {
-    for(std::size_t i=0; i<=pVPS -> vps_num_layer_sets_minus1; i++) {
+    for(std::size_t i=1; i<=pVPS -> vps_num_layer_sets_minus1; i++) {
       for(std::size_t j=0; j<=pVPS -> vps_max_layer_id; j++) {
-        out << "layer_id_included_flag[" << i << "][" << j << "]: " << pVPS -> layer_id_included_flag[i][j] << "  ";
+        out << "layer_id_included_flag[" << i << "][" << j << "]: " << (int) pVPS -> layer_id_included_flag[i][j] << "  ";
       }
     }
   }
@@ -105,47 +105,70 @@ void HEVCInfoAltWriter::writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &
 void HEVCInfoAltWriter::writeSPS(std::shared_ptr<HEVC::SPS> pSPS, std::ostream &out)
 {
   out << "sps_video_parameter_set_id: " << (int) pSPS -> sps_video_parameter_set_id << " ";
-  out << "sps_max_sub_layers_minus1: " << (int) pSPS -> sps_max_sub_layers_minus1 << " ";
-  out << "sps_temporal_id_nesting_flag: " << (int) pSPS -> sps_temporal_id_nesting_flag << " ";
 
-
-  out << "profile_tier_level { ";
-  writeProfileTierLevel(pSPS -> profile_tier_level, out);
-  out << "} ";
-
-  out << "sps_seq_parameter_set_id: " << pSPS -> sps_seq_parameter_set_id << " ";
-  out << "chroma_format_idc: " << pSPS -> chroma_format_idc << " ";
-  if(pSPS -> chroma_format_idc == 3)
+  if(pSPS -> multi_layer_ext_sps_flag)
   {
-    out << "separate_colour_plane_flag: " << (int) pSPS -> separate_colour_plane_flag << " ";
+    out << "sps_ext_or_max_sub_layers_minus1: " << (int) pSPS -> sps_max_sub_layers_minus1 << " ";
   }
-
-  out << "pic_width_in_luma_samples: " << pSPS -> pic_width_in_luma_samples << " ";
-  out << "pic_height_in_luma_samples: " << pSPS -> pic_height_in_luma_samples << " ";
-  out << "conformance_window_flag: " << (int) pSPS -> conformance_window_flag << " ";
-  if(pSPS -> conformance_window_flag)
+  else
   {
-    out << "conformance_window { ";
-    out << "conf_win_left_offset: " << pSPS -> conf_win_left_offset << " ";
-    out << "conf_win_right_offset: " << pSPS -> conf_win_right_offset << " ";
-    out << "conf_win_top_offset: " << pSPS -> conf_win_top_offset << " ";
-    out << "conf_win_bottom_offset: " << pSPS -> conf_win_bottom_offset << " ";
+    out << "sps_max_sub_layers_minus1: " << (int) pSPS -> sps_max_sub_layers_minus1 << " ";
+    out << "sps_temporal_id_nesting_flag: " << (int) pSPS -> sps_temporal_id_nesting_flag << " ";
+
+    out << "profile_tier_level { ";
+    writeProfileTierLevel(pSPS -> profile_tier_level, out);
     out << "} ";
   }
 
-  out << "bit_depth_luma_minus8: " << pSPS -> bit_depth_luma_minus8 << " ";
-  out << "bit_depth_chroma_minus8: " << pSPS -> bit_depth_chroma_minus8 << " ";
-  out << "log2_max_pic_order_cnt_lsb_minus4: " << pSPS -> log2_max_pic_order_cnt_lsb_minus4 << " ";
-  out << "sps_sub_layer_ordering_info_present_flag: " << (int) pSPS -> sps_sub_layer_ordering_info_present_flag << " ";
+  out << "sps_seq_parameter_set_id: " << pSPS -> sps_seq_parameter_set_id << " ";
 
-  out << "sps_sub_layer_ordering_info { ";
-  for(std::size_t i = (pSPS -> sps_sub_layer_ordering_info_present_flag ? 0 : pSPS -> sps_max_sub_layers_minus1); i <= pSPS -> sps_max_sub_layers_minus1; i++ )
+  if(pSPS -> multi_layer_ext_sps_flag)
   {
-    out << "sps_max_dec_pic_buffering_minus1[" << i << "]: " << pSPS -> sps_max_dec_pic_buffering_minus1[i] << " ";
-    out << "sps_max_num_reorder_pics[" << i << "]: " << pSPS -> sps_max_num_reorder_pics[i] << " ";
-    out << "sps_max_latency_increase_plus1[" << i << "]: " << pSPS -> sps_max_latency_increase_plus1[i] << " ";
+    out << "update_rep_format_flag: " << (int) pSPS -> update_rep_format_flag << " ";
+
+    if(pSPS -> update_rep_format_flag)
+      out << "sps_rep_format_idx: " << (int) pSPS -> sps_rep_format_idx << " ";
   }
-  out << "} ";
+  else
+  {
+    out << "chroma_format_idc: " << pSPS -> chroma_format_idc << " ";
+    if(pSPS -> chroma_format_idc == 3)
+    {
+      out << "separate_colour_plane_flag: " << (int) pSPS -> separate_colour_plane_flag << " ";
+    }
+
+    out << "pic_width_in_luma_samples: " << pSPS -> pic_width_in_luma_samples << " ";
+    out << "pic_height_in_luma_samples: " << pSPS -> pic_height_in_luma_samples << " ";
+    out << "conformance_window_flag: " << (int) pSPS -> conformance_window_flag << " ";
+    if(pSPS -> conformance_window_flag)
+    {
+      out << "conformance_window { ";
+      out << "conf_win_left_offset: " << pSPS -> conf_win_left_offset << " ";
+      out << "conf_win_right_offset: " << pSPS -> conf_win_right_offset << " ";
+      out << "conf_win_top_offset: " << pSPS -> conf_win_top_offset << " ";
+      out << "conf_win_bottom_offset: " << pSPS -> conf_win_bottom_offset << " ";
+      out << "} ";
+    }
+
+    out << "bit_depth_luma_minus8: " << pSPS -> bit_depth_luma_minus8 << " ";
+    out << "bit_depth_chroma_minus8: " << pSPS -> bit_depth_chroma_minus8 << " ";
+  }
+
+  out << "log2_max_pic_order_cnt_lsb_minus4: " << pSPS -> log2_max_pic_order_cnt_lsb_minus4 << " ";
+
+  if(!pSPS -> multi_layer_ext_sps_flag)
+  {
+    out << "sps_sub_layer_ordering_info_present_flag: " << (int) pSPS -> sps_sub_layer_ordering_info_present_flag << " ";
+
+    out << "sps_sub_layer_ordering_info { ";
+    for(std::size_t i = (pSPS -> sps_sub_layer_ordering_info_present_flag ? 0 : pSPS -> sps_max_sub_layers_minus1); i <= pSPS -> sps_max_sub_layers_minus1; i++ )
+    {
+      out << "sps_max_dec_pic_buffering_minus1[" << i << "]: " << pSPS -> sps_max_dec_pic_buffering_minus1[i] << " ";
+      out << "sps_max_num_reorder_pics[" << i << "]: " << pSPS -> sps_max_num_reorder_pics[i] << " ";
+      out << "sps_max_latency_increase_plus1[" << i << "]: " << pSPS -> sps_max_latency_increase_plus1[i] << " ";
+    }
+    out << "} ";
+  }
 
 
   out << "log2_min_luma_coding_block_size_minus3: " << pSPS -> log2_min_luma_coding_block_size_minus3 << " ";
@@ -159,7 +182,17 @@ void HEVCInfoAltWriter::writeSPS(std::shared_ptr<HEVC::SPS> pSPS, std::ostream &
   if(pSPS -> scaling_list_enabled_flag)
   {
     out << "scaling_list_enabled { ";
-    out << "sps_scaling_list_data_present_flag: " << (int) pSPS -> sps_scaling_list_data_present_flag << " ";
+
+    if(pSPS -> multi_layer_ext_sps_flag)
+    {
+      out << "sps_infer_scaling_list_flag: " << (int) pSPS -> sps_infer_scaling_list_flag << " ";
+
+      if(pSPS -> sps_infer_scaling_list_flag)
+        out << "sps_scaling_list_ref_layer_id: " << (int) pSPS -> sps_scaling_list_ref_layer_id << " ";
+    }
+
+    if(!pSPS -> sps_infer_scaling_list_flag)
+      out << "sps_scaling_list_data_present_flag: " << (int) pSPS -> sps_scaling_list_data_present_flag << " ";
     //scaling_list_data( )
     out << "} ";
   }

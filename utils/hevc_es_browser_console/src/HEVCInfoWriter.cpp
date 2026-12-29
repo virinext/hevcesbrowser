@@ -143,12 +143,12 @@ void HEVCInfoWriter::writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out
   }
   else
   {
-    for(std::size_t i=0; i<=pVPS -> vps_num_layer_sets_minus1; i++)
+    for(std::size_t i=1; i<=pVPS -> vps_num_layer_sets_minus1; i++)
     {
       out << "\t\t" << "layer_id_included_flag[" << i << "] = { ";
       for(std::size_t j=0; j<pVPS -> vps_max_layer_id; j++)
-        out << pVPS -> layer_id_included_flag[i][j] << ",  ";
-      out << pVPS -> layer_id_included_flag[i][pVPS -> vps_max_layer_id] << " } " << std::endl;
+        out << (int) pVPS -> layer_id_included_flag[i][j] << ",  ";
+      out << (int) pVPS -> layer_id_included_flag[i][pVPS -> vps_max_layer_id] << " } " << std::endl;
     }
   }
 
@@ -194,44 +194,69 @@ void HEVCInfoWriter::writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out
 void HEVCInfoWriter::writeSPS(std::shared_ptr<HEVC::SPS> pSPS, std::ostream &out)
 {
   out << "\t" << "sps_video_parameter_set_id = " << (int) pSPS -> sps_video_parameter_set_id << std::endl;
-  out << "\t" << "sps_max_sub_layers_minus1 = " << (int) pSPS -> sps_max_sub_layers_minus1 << std::endl;
-  out << "\t" << "sps_temporal_id_nesting_flag = " << (int) pSPS -> sps_temporal_id_nesting_flag << std::endl;
 
+  if(pSPS -> multi_layer_ext_sps_flag)
+    out << "\t" << "sps_ext_or_max_sub_layers_minus1 = " << (int) pSPS -> sps_max_sub_layers_minus1 << std::endl;
+  else
+  {
+    out << "\t" << "sps_max_sub_layers_minus1 = " << (int) pSPS -> sps_max_sub_layers_minus1 << std::endl;
+    out << "\t" << "sps_temporal_id_nesting_flag = " << (int) pSPS -> sps_temporal_id_nesting_flag << std::endl;
 
-  out << "\t" << "profile_tier_level:" << std::endl;
-  writeProfileTierLevel(pSPS -> profile_tier_level, out, "\t\t");
+    out << "\t" << "profile_tier_level:" << std::endl;
+    writeProfileTierLevel(pSPS -> profile_tier_level, out, "\t\t");
+  }
 
   out << "\t" << "sps_seq_parameter_set_id = " << pSPS -> sps_seq_parameter_set_id << std::endl;
-  out << "\t" << "chroma_format_idc = " << pSPS -> chroma_format_idc << std::endl;
-  if(pSPS -> chroma_format_idc == 3)
+
+  if(pSPS -> multi_layer_ext_sps_flag)
   {
-    out << "\t" << "if( chroma_format_idc == 3 )" << std::endl;
-    out << "\t\t" << "separate_colour_plane_flag = " << (int) pSPS -> separate_colour_plane_flag << std::endl;
+    out << "\t" << "if( MultiLayerExtSpsFlag )" << std::endl;
+    out << "\t\t" << "update_rep_format_flag = " << (int) pSPS -> update_rep_format_flag << std::endl;
+
+    if(pSPS -> update_rep_format_flag)
+    {
+      out << "\t\t" << "if( update_rep_format_flag )" << std::endl;
+      out << "\t\t\t" << "sps_rep_format_idx = " << (int) pSPS -> sps_rep_format_idx << std::endl;
+    }
+  }
+  else
+  {
+    out << "\t" << "chroma_format_idc = " << pSPS -> chroma_format_idc << std::endl;
+    if(pSPS -> chroma_format_idc == 3)
+    {
+      out << "\t" << "if( chroma_format_idc == 3 )" << std::endl;
+      out << "\t\t" << "separate_colour_plane_flag = " << (int) pSPS -> separate_colour_plane_flag << std::endl;
+    }
+
+    out << "\t" << "pic_width_in_luma_samples = " << pSPS -> pic_width_in_luma_samples << std::endl;
+    out << "\t" << "pic_height_in_luma_samples = " << pSPS -> pic_height_in_luma_samples << std::endl;
+    out << "\t" << "conformance_window_flag = " << (int) pSPS -> conformance_window_flag << std::endl;
+    if(pSPS -> conformance_window_flag)
+    {
+      out << "\t" << "if( conformance_window_flag )" << std::endl;
+      out << "\t\t" << "conf_win_left_offset = " << pSPS -> conf_win_left_offset << std::endl;
+      out << "\t\t" << "conf_win_right_offset = " << pSPS -> conf_win_right_offset << std::endl;
+      out << "\t\t" << "conf_win_top_offset = " << pSPS -> conf_win_top_offset << std::endl;
+      out << "\t\t" << "conf_win_bottom_offset = " << pSPS -> conf_win_bottom_offset << std::endl;
+    }
+
+    out << "\t" << "bit_depth_luma_minus8 = " << pSPS -> bit_depth_luma_minus8 << std::endl;
+    out << "\t" << "bit_depth_chroma_minus8 = " << pSPS -> bit_depth_chroma_minus8 << std::endl;
   }
 
-  out << "\t" << "pic_width_in_luma_samples = " << pSPS -> pic_width_in_luma_samples << std::endl;
-  out << "\t" << "pic_height_in_luma_samples = " << pSPS -> pic_height_in_luma_samples << std::endl;
-  out << "\t" << "conformance_window_flag = " << (int) pSPS -> conformance_window_flag << std::endl;
-  if(pSPS -> conformance_window_flag)
-  {
-    out << "\t" << "if( conformance_window_flag )" << std::endl;
-    out << "\t\t" << "conf_win_left_offset = " << pSPS -> conf_win_left_offset << std::endl;
-    out << "\t\t" << "conf_win_right_offset = " << pSPS -> conf_win_right_offset << std::endl;
-    out << "\t\t" << "conf_win_top_offset = " << pSPS -> conf_win_top_offset << std::endl;
-    out << "\t\t" << "conf_win_bottom_offset = " << pSPS -> conf_win_bottom_offset << std::endl;
-  }
-
-  out << "\t" << "bit_depth_luma_minus8 = " << pSPS -> bit_depth_luma_minus8 << std::endl;
-  out << "\t" << "bit_depth_chroma_minus8 = " << pSPS -> bit_depth_chroma_minus8 << std::endl;
   out << "\t" << "log2_max_pic_order_cnt_lsb_minus4 = " << pSPS -> log2_max_pic_order_cnt_lsb_minus4 << std::endl;
-  out << "\t" << "sps_sub_layer_ordering_info_present_flag = " << (int) pSPS -> sps_sub_layer_ordering_info_present_flag << std::endl;
 
-  out << "\t" << "for( i = ( sps_sub_layer_ordering_info_present_flag ? 0 : sps_max_sub_layers_minus1 );i <= sps_max_sub_layers_minus1; i++ )" << std::endl;
-  for(std::size_t i = (pSPS -> sps_sub_layer_ordering_info_present_flag ? 0 : pSPS -> sps_max_sub_layers_minus1); i <= pSPS -> sps_max_sub_layers_minus1; i++ )
+  if(!pSPS -> multi_layer_ext_sps_flag)
   {
-    out << "\t\t" << "sps_max_dec_pic_buffering_minus1[" << i << "] = " << pSPS -> sps_max_dec_pic_buffering_minus1[i] << std::endl;
-    out << "\t\t" << "sps_max_num_reorder_pics[" << i << "] = " << pSPS -> sps_max_num_reorder_pics[i] << std::endl;
-    out << "\t\t" << "sps_max_latency_increase_plus1[" << i << "] = " << pSPS -> sps_max_latency_increase_plus1[i] << std::endl;
+    out << "\t" << "sps_sub_layer_ordering_info_present_flag = " << (int) pSPS -> sps_sub_layer_ordering_info_present_flag << std::endl;
+
+    out << "\t" << "for( i = ( sps_sub_layer_ordering_info_present_flag ? 0 : sps_max_sub_layers_minus1 );i <= sps_max_sub_layers_minus1; i++ )" << std::endl;
+    for(std::size_t i = (pSPS -> sps_sub_layer_ordering_info_present_flag ? 0 : pSPS -> sps_max_sub_layers_minus1); i <= pSPS -> sps_max_sub_layers_minus1; i++ )
+    {
+      out << "\t\t" << "sps_max_dec_pic_buffering_minus1[" << i << "] = " << pSPS -> sps_max_dec_pic_buffering_minus1[i] << std::endl;
+      out << "\t\t" << "sps_max_num_reorder_pics[" << i << "] = " << pSPS -> sps_max_num_reorder_pics[i] << std::endl;
+      out << "\t\t" << "sps_max_latency_increase_plus1[" << i << "] = " << pSPS -> sps_max_latency_increase_plus1[i] << std::endl;
+    }
   }
 
 
@@ -246,7 +271,20 @@ void HEVCInfoWriter::writeSPS(std::shared_ptr<HEVC::SPS> pSPS, std::ostream &out
   if(pSPS -> scaling_list_enabled_flag)
   {
     out << "\t" << "if( scaling_list_enabled_flag )" << std::endl;
-    out << "\t\t" << "sps_scaling_list_data_present_flag = " << (int) pSPS -> sps_scaling_list_data_present_flag << std::endl;
+
+    if(pSPS -> multi_layer_ext_sps_flag)
+    {
+      out << "\t\t" << "sps_infer_scaling_list_flag = " << (int) pSPS -> sps_infer_scaling_list_flag << std::endl;
+
+      if(pSPS -> sps_infer_scaling_list_flag)
+      {
+        out << "\t\t" << "if( sps_infer_scaling_list_flag )" << std::endl;
+        out << "\t\t\t" << "sps_scaling_list_ref_layer_id = " << (int) pSPS -> sps_scaling_list_ref_layer_id << std::endl;
+      }
+    }
+
+    if(!pSPS -> sps_infer_scaling_list_flag)
+      out << "\t\t" << "sps_scaling_list_data_present_flag = " << (int) pSPS -> sps_scaling_list_data_present_flag << std::endl;
     //scaling_list_data( )
   }
   out << "\t" << "amp_enabled_flag = " << (int) pSPS -> amp_enabled_flag << std::endl;

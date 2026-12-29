@@ -109,6 +109,7 @@ void HevcParserImpl::processNALUnit(const uint8_t *pdata, std::size_t size, cons
     case NAL_VPS:
     {
       std::shared_ptr<VPS> pvps(new VPS);
+      pvps -> m_nalHeader = header;
       processVPS(pvps, bs, info);
       pnalU = pvps;
       m_vpsMap[pvps -> vps_video_parameter_set_id] = pvps;
@@ -118,6 +119,7 @@ void HevcParserImpl::processNALUnit(const uint8_t *pdata, std::size_t size, cons
     case NAL_SPS:
     {
       std::shared_ptr<SPS> psps(new SPS);
+      psps -> m_nalHeader = header;
       processSPS(psps, bs, info);
       pnalU = psps;
       m_spsMap[psps -> sps_seq_parameter_set_id] = psps;
@@ -128,6 +130,7 @@ void HevcParserImpl::processNALUnit(const uint8_t *pdata, std::size_t size, cons
     {
 
       std::shared_ptr<PPS> ppps(new PPS);
+      ppps -> m_nalHeader = header;
       processPPS(ppps, bs, info);
       pnalU = ppps;
       m_ppsMap[ppps -> pps_pic_parameter_set_id] = ppps;
@@ -574,47 +577,68 @@ void HevcParserImpl::processVPS(std::shared_ptr<VPS> pvps, BitstreamReader &bs, 
 void HevcParserImpl::processSPS(std::shared_ptr<SPS> psps, BitstreamReader &bs, const Parser::Info &info)
 {
   psps -> sps_video_parameter_set_id = bs.getBits(4);
-  psps -> sps_max_sub_layers_minus1 = bs.getBits(3);
-  psps -> sps_temporal_id_nesting_flag = bs.getBits(1);
-  psps -> profile_tier_level = processProfileTierLevel(psps -> sps_max_sub_layers_minus1, bs, info);
+  psps -> sps_max_sub_layers_minus1 = bs.getBits(3); //sps_ext_or_max_sub_layers_minus1 when nuh_layer_id != 0 (F.7.3.2.2.1)
 
-  psps -> sps_seq_parameter_set_id = bs.getGolombU();
-//  psps -> sps_seq_parameter_set_id = 0;
-  psps -> chroma_format_idc = bs.getGolombU();
+  psps -> multi_layer_ext_sps_flag = (psps -> m_nalHeader.layer_id != 0 && psps -> sps_max_sub_layers_minus1 == 7) ? 1 : 0;
 
-  if(psps -> chroma_format_idc == 3)
-    psps -> separate_colour_plane_flag = bs.getBits(1);
-  else
-    psps -> separate_colour_plane_flag = 0;
-
-  psps -> pic_width_in_luma_samples = bs.getGolombU();
-  psps -> pic_height_in_luma_samples = bs.getGolombU();
-  psps -> conformance_window_flag = bs.getBits(1);
-
-  if(psps -> conformance_window_flag)
+  if(!psps -> multi_layer_ext_sps_flag)
   {
-    psps -> conf_win_left_offset = bs.getGolombU();
-    psps -> conf_win_right_offset = bs.getGolombU();
-    psps -> conf_win_top_offset = bs.getGolombU();
-    psps -> conf_win_bottom_offset = bs.getGolombU();
+    psps -> sps_temporal_id_nesting_flag = bs.getBits(1);
+    psps -> profile_tier_level = processProfileTierLevel(psps -> sps_max_sub_layers_minus1, bs, info);
   }
 
-  psps -> bit_depth_luma_minus8 = bs.getGolombU();
-  psps -> bit_depth_chroma_minus8 = bs.getGolombU();
+  psps -> sps_seq_parameter_set_id = bs.getGolombU();
+
+  if(psps -> multi_layer_ext_sps_flag)
+  {
+    psps -> update_rep_format_flag = bs.getBits(1);
+
+    if(psps -> update_rep_format_flag)
+      psps -> sps_rep_format_idx = bs.getBits(8);
+  }
+  else
+  {
+    psps -> chroma_format_idc = bs.getGolombU();
+
+    if(psps -> chroma_format_idc == 3)
+      psps -> separate_colour_plane_flag = bs.getBits(1);
+    else
+      psps -> separate_colour_plane_flag = 0;
+
+    psps -> pic_width_in_luma_samples = bs.getGolombU();
+    psps -> pic_height_in_luma_samples = bs.getGolombU();
+    psps -> conformance_window_flag = bs.getBits(1);
+
+    if(psps -> conformance_window_flag)
+    {
+      psps -> conf_win_left_offset = bs.getGolombU();
+      psps -> conf_win_right_offset = bs.getGolombU();
+      psps -> conf_win_top_offset = bs.getGolombU();
+      psps -> conf_win_bottom_offset = bs.getGolombU();
+    }
+
+    psps -> bit_depth_luma_minus8 = bs.getGolombU();
+    psps -> bit_depth_chroma_minus8 = bs.getGolombU();
+  }
+
   psps -> log2_max_pic_order_cnt_lsb_minus4 = bs.getGolombU();
-  psps -> sps_sub_layer_ordering_info_present_flag = bs.getBits(1);
 
   psps -> sps_max_dec_pic_buffering_minus1.resize(psps -> sps_max_sub_layers_minus1 + 1, 0);
   psps -> sps_max_num_reorder_pics.resize(psps -> sps_max_sub_layers_minus1 + 1, 0);
   psps -> sps_max_latency_increase_plus1.resize(psps -> sps_max_sub_layers_minus1 + 1, 0);
 
-  for(std::size_t i=(psps -> sps_sub_layer_ordering_info_present_flag ? 0 : psps -> sps_max_sub_layers_minus1);
-      i<=psps -> sps_max_sub_layers_minus1;
-      i++)
+  if(!psps -> multi_layer_ext_sps_flag)
   {
-    psps -> sps_max_dec_pic_buffering_minus1[i] = bs.getGolombU();
-    psps -> sps_max_num_reorder_pics[i] = bs.getGolombU();
-    psps -> sps_max_latency_increase_plus1[i] = bs.getGolombU();
+    psps -> sps_sub_layer_ordering_info_present_flag = bs.getBits(1);
+
+    for(std::size_t i=(psps -> sps_sub_layer_ordering_info_present_flag ? 0 : psps -> sps_max_sub_layers_minus1);
+        i<=psps -> sps_max_sub_layers_minus1;
+        i++)
+    {
+      psps -> sps_max_dec_pic_buffering_minus1[i] = bs.getGolombU();
+      psps -> sps_max_num_reorder_pics[i] = bs.getGolombU();
+      psps -> sps_max_latency_increase_plus1[i] = bs.getGolombU();
+    }
   }
 
   psps -> log2_min_luma_coding_block_size_minus3 = bs.getGolombU();
@@ -627,10 +651,18 @@ void HevcParserImpl::processSPS(std::shared_ptr<SPS> psps, BitstreamReader &bs, 
   psps -> scaling_list_enabled_flag = bs.getBits(1);
   if(psps -> scaling_list_enabled_flag)
   {
-    psps -> sps_scaling_list_data_present_flag = bs.getBits(1);
-    if(psps -> sps_scaling_list_data_present_flag)
+    if(psps -> multi_layer_ext_sps_flag)
+      psps -> sps_infer_scaling_list_flag = bs.getBits(1);
+
+    if(psps -> sps_infer_scaling_list_flag)
+      psps -> sps_scaling_list_ref_layer_id = bs.getBits(6);
+    else
     {
-      psps -> scaling_list_data = processScalingListData(bs);
+      psps -> sps_scaling_list_data_present_flag = bs.getBits(1);
+      if(psps -> sps_scaling_list_data_present_flag)
+      {
+        psps -> scaling_list_data = processScalingListData(bs);
+      }
     }
   }
 
@@ -1390,13 +1422,14 @@ ShortTermRefPicSet HevcParserImpl::processShortTermRefPicSet(std::size_t stRpsId
     rpset.num_negative_pics = bs.getGolombU();
     rpset.num_positive_pics = bs.getGolombU();
 
-    if(rpset.num_negative_pics > psps -> sps_max_dec_pic_buffering_minus1[psps -> sps_max_sub_layers_minus1])
+    //F.7.3.2.2.1: a multilayer extension SPS carries no sub-layer ordering info, so the buffering checks are not applicable
+    if(!psps -> multi_layer_ext_sps_flag && rpset.num_negative_pics > psps -> sps_max_dec_pic_buffering_minus1[psps -> sps_max_sub_layers_minus1])
     {
       onWarning("ShortTermRefPicSet: num_negative_pics > sps_max_dec_pic_buffering_minus1", &info, Parser::OUT_OF_RANGE);
       return rpset;
     }
 
-    if(rpset.num_positive_pics > psps -> sps_max_dec_pic_buffering_minus1[psps -> sps_max_sub_layers_minus1])
+    if(!psps -> multi_layer_ext_sps_flag && rpset.num_positive_pics > psps -> sps_max_dec_pic_buffering_minus1[psps -> sps_max_sub_layers_minus1])
     {
       onWarning("ShortTermRefPicSet: num_positive_pics > sps_max_dec_pic_buffering_minus1", &info, Parser::OUT_OF_RANGE);
       return rpset;

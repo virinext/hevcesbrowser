@@ -149,6 +149,13 @@ void ProfileConformanceAnalyzer::onNALUnit(std::shared_ptr<HEVC::NALUnit> pNALUn
     {
       std::shared_ptr<HEVC::SPS> pSPS = std::dynamic_pointer_cast<HEVC::SPS>(pNALUnit);
 
+      //F.7.3.2.2.1: a multilayer extension SPS carries no profile_tier_level
+      if(pSPS -> multi_layer_ext_sps_flag)
+      {
+        m_spsMap[pSPS -> sps_seq_parameter_set_id] = pSPS;
+        break;
+      }
+
       if(m_profile != std::numeric_limits<uint32_t>::max() && m_profile != pSPS -> profile_tier_level.general_profile_idc)
       {
         std::stringstream ss;
