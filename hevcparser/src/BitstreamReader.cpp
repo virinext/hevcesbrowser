@@ -42,7 +42,7 @@ std::size_t BitstreamReader::availableInNalU()
 
   }
 
-  return m_size;
+  return (m_size - m_posBase - 1) * CHAR_BIT + m_posInBase + 1;
 }
 
 
