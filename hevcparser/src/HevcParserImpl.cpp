@@ -259,14 +259,56 @@ void HevcParserImpl::processSliceHeader(std::shared_ptr<Slice> pslice, Bitstream
       pslice -> dependent_slice_segment_flag = bs.getBits(1);
     else
       pslice -> dependent_slice_segment_flag = 0;
+
+    //F.7.3.2.2.1: a multilayer extension SPS carries no picture geometry, it comes from the VPS rep_format
+    uint32_t picWidthSlice = m_spsMap[spsId] -> pic_width_in_luma_samples;
+    uint32_t picHeightSlice = m_spsMap[spsId] -> pic_height_in_luma_samples;
+
+    if(m_spsMap[spsId] -> multi_layer_ext_sps_flag)
+    {
+      bool resolved = false;
+      auto itVps = m_vpsMap.find(m_spsMap[spsId] -> sps_video_parameter_set_id);
+
+      if(itVps != m_vpsMap.end() && itVps -> second -> vps_extension_parsed)
+      {
+        std::shared_ptr<VPS> pvps = itVps -> second;
+        uint8_t lIdx = 0;
+        for(std::size_t l = 0; l < pvps -> layer_id_in_nuh.size(); l++)
+          if(pvps -> layer_id_in_nuh[l] == pslice -> m_nalHeader.layer_id)
+            lIdx = (uint8_t) l;
+
+        uint32_t repIdx;
+        if(pvps -> rep_format_idx_present_flag && lIdx < pvps -> vps_rep_format_idx.size())
+          repIdx = pvps -> vps_rep_format_idx[lIdx];
+        else
+          repIdx = lIdx < pvps -> vps_num_rep_formats_minus1 ? lIdx : pvps -> vps_num_rep_formats_minus1;
+
+        if(repIdx < pvps -> rep_formats.size())
+        {
+          picWidthSlice = pvps -> rep_formats[repIdx].pic_width_vps_in_luma_samples;
+          picHeightSlice = pvps -> rep_formats[repIdx].pic_height_vps_in_luma_samples;
+          resolved = picWidthSlice > 0 && picHeightSlice > 0;
+        }
+      }
+
+      if(!resolved)
+      {
+        onWarning("Slice: slice_segment_address cannot be derived for a multilayer extension SPS (no VPS rep_format)", &info, Parser::OUT_OF_RANGE);
+
+        pslice->m_processFailed = true;
+
+        return;
+      }
+    }
+
     int32_t CtbLog2SizeY = m_spsMap[spsId] -> log2_min_luma_coding_block_size_minus3 + 3 + m_spsMap[spsId] -> log2_diff_max_min_luma_coding_block_size;
     uint32_t CtbSizeY = 1 << CtbLog2SizeY;
-    uint32_t PicWidthInCtbsY = m_spsMap[spsId] -> pic_width_in_luma_samples / CtbSizeY;
-    if(m_spsMap[spsId] -> pic_width_in_luma_samples % CtbSizeY)
+    uint32_t PicWidthInCtbsY = picWidthSlice / CtbSizeY;
+    if(picWidthSlice % CtbSizeY)
       PicWidthInCtbsY++;
 
-    uint32_t PicHeightInCtbsY = m_spsMap[spsId] -> pic_height_in_luma_samples / CtbSizeY;
-    if(m_spsMap[spsId] -> pic_height_in_luma_samples % CtbSizeY)
+    uint32_t PicHeightInCtbsY = picHeightSlice / CtbSizeY;
+    if(picHeightSlice % CtbSizeY)
       PicHeightInCtbsY++;
 
     int32_t sliceAddrLength = HEVC::log2(PicHeightInCtbsY * PicWidthInCtbsY);
@@ -288,11 +330,41 @@ void HevcParserImpl::processSliceHeader(std::shared_ptr<Slice> pslice, Bitstream
     if(ppps -> output_flag_present_flag)
       pslice -> pic_output_flag = bs.getBits(1);
 
+    //F.7.3.6.1: nuh_layer_id > 0 fields depend on the VPS extension (poc_lsb_not_present_flag,
+    //default_ref_layers_active_flag, NumDirectRefLayers, max_one_active_ref_layer_flag)
+    bool interLayerSlice = pslice -> m_nalHeader.layer_id > 0;
+    uint8_t layerIdx = 0;
+    std::shared_ptr<VPS> pvpsExt;
+
+    if(interLayerSlice)
+    {
+      auto itVpsExt = m_vpsMap.find(m_spsMap[spsId] -> sps_video_parameter_set_id);
+
+      if(itVpsExt == m_vpsMap.end() || !itVpsExt -> second -> vps_extension_parsed)
+      {
+        onWarning("Slice: VPS extension is not parsed, inter-layer slice header fields cannot be derived for nuh_layer_id > 0", &info, Parser::REFERENCE_STRUCT_NOT_PRESENT);
+
+        pslice -> m_processFailed = true;
+
+        return;
+      }
+
+      pvpsExt = itVpsExt -> second;
+
+      for(std::size_t l = 0; l < pvpsExt -> layer_id_in_nuh.size(); l++)
+        if(pvpsExt -> layer_id_in_nuh[l] == pslice -> m_nalHeader.layer_id)
+          layerIdx = (uint8_t) l;
+    }
+
     if(m_spsMap[spsId] -> separate_colour_plane_flag)
       pslice -> colour_plane_id = bs.getBits(2);
 
     bool IdrPicFlag = pslice -> m_nalHeader.type == NAL_IDR_W_RADL || pslice -> m_nalHeader.type == NAL_IDR_N_LP;
-    if(!IdrPicFlag)
+
+    bool readPocLsb = !IdrPicFlag || (interLayerSlice && layerIdx < pvpsExt -> poc_lsb_not_present_flag.size() &&
+                                      !pvpsExt -> poc_lsb_not_present_flag[layerIdx]);
+
+    if(readPocLsb)
     {
       if(m_spsMap[spsId] -> log2_max_pic_order_cnt_lsb_minus4 + 4 >= 32)
       {
@@ -304,6 +376,10 @@ void HevcParserImpl::processSliceHeader(std::shared_ptr<Slice> pslice, Bitstream
       }
 
       pslice -> slice_pic_order_cnt_lsb = bs.getBits(m_spsMap[spsId] -> log2_max_pic_order_cnt_lsb_minus4 + 4);
+    }
+
+    if(!IdrPicFlag)
+    {
       pslice -> short_term_ref_pic_set_sps_flag = bs.getBits(1);
 
       if(!pslice -> short_term_ref_pic_set_sps_flag)
@@ -363,6 +439,31 @@ void HevcParserImpl::processSliceHeader(std::shared_ptr<Slice> pslice, Bitstream
 
       if(m_spsMap[spsId] -> sps_temporal_mvp_enabled_flag)
         pslice -> slice_temporal_mvp_enabled_flag = bs.getBits(1);
+    }
+
+    //F.7.3.6.1: inter-layer prediction signaling for layers with direct reference layers
+    if(interLayerSlice && !pvpsExt -> default_ref_layers_active_flag &&
+       pslice -> m_nalHeader.layer_id < pvpsExt -> num_direct_ref_layers.size() &&
+       pvpsExt -> num_direct_ref_layers[pslice -> m_nalHeader.layer_id] > 0)
+    {
+      uint32_t numDirect = pvpsExt -> num_direct_ref_layers[pslice -> m_nalHeader.layer_id];
+      uint8_t interLayerPredEnabled = bs.getBits(1); //F.7.3.6.1 inter_layer_pred_enabled_flag, not stored yet
+      (void) interLayerPredEnabled;
+
+      if(interLayerPredEnabled && numDirect > 1)
+      {
+        uint32_t idcLen = 0;
+        while((1u << idcLen) < numDirect)
+          idcLen++;
+
+        uint32_t numActive = 1;
+        if(!pvpsExt -> max_one_active_ref_layer_flag)
+          numActive = bs.getBits(idcLen) + 1; //num_inter_layer_ref_pics_minus1
+
+        if(numActive != numDirect)
+          for(uint32_t l = 0; l < numActive; l++)
+            bs.getBits(idcLen); //inter_layer_pred_layer_idc[l]
+      }
     }
 
     if(m_spsMap[spsId] -> sample_adaptive_offset_enabled_flag)
@@ -504,7 +605,8 @@ void HevcParserImpl::processSliceData(std::shared_ptr<Slice> pslice, BitstreamRe
 void HevcParserImpl::processVPS(std::shared_ptr<VPS> pvps, BitstreamReader &bs, const Parser::Info &info)
 {
   pvps -> vps_video_parameter_set_id = bs.getBits(4);
-  bs.getBits(2);
+  pvps -> vps_base_layer_internal_flag = bs.getBits(1);
+  pvps -> vps_base_layer_available_flag = bs.getBits(1);
   pvps -> vps_max_layers_minus1 = bs.getBits(6);
   pvps -> vps_max_sub_layers_minus1 = bs.getBits(3);
   pvps -> vps_temporal_id_nesting_flag = bs.getBits(1);
@@ -571,6 +673,521 @@ void HevcParserImpl::processVPS(std::shared_ptr<VPS> pvps, BitstreamReader &bs, 
   }
 
   pvps -> vps_extension_flag = bs.getBits(1);
+
+  //F.7.3.2.1: for MaxLayersMinus1 > 0 (Annex F streams) the extension is aligned and structured
+  if(pvps -> vps_extension_flag && pvps -> vps_max_layers_minus1 > 0)
+  {
+    while(!bs.isByteAligned())
+      bs.getBits(1); //vps_extension_alignment_bit_equal_to_one
+
+    processVpsExtension(bs, *pvps, info);
+  }
+}
+
+
+static uint32_t cceilLog2(uint32_t x)
+{
+  uint32_t n = 0;
+
+  while((1u << n) < x)
+    n++;
+
+  return n;
+}
+
+
+//F.7.3.2.1.1 vps_extension(): parsed up to and including dpb_size();
+//direct_dependency_type, vps_non_vui_extension and vps_vui() beyond that point are not parsed
+void HevcParserImpl::processVpsExtension(BitstreamReader &bs, VPS &vps, const Parser::Info &info)
+{
+  const std::size_t MaxLayersMinus1 = vps.vps_max_layers_minus1;
+
+  if(MaxLayersMinus1 > 63)
+  {
+    onWarning("VpsExtension: vps_max_layers_minus1 is too large", &info, Parser::OUT_OF_RANGE);
+    return;
+  }
+
+  //profile_tier_level( 0, vps_max_sub_layers_minus1 )
+  vps.vps_extension_profile_tier_level = processProfileTierLevel(vps.vps_max_sub_layers_minus1, bs, info, 0);
+
+  vps.splitting_flag = bs.getBits(1);
+
+  int numScalabilityTypes = 0;
+  for(std::size_t i = 0; i < 16; i++)
+  {
+    vps.scalability_mask_flag[i] = bs.getBits(1);
+    numScalabilityTypes += vps.scalability_mask_flag[i];
+  }
+  vps.num_scalability_types = numScalabilityTypes;
+
+  int numDimIdLens = numScalabilityTypes - (int) vps.splitting_flag;
+  vps.dimension_id_len_minus1.resize(numDimIdLens > 0 ? numDimIdLens : 0);
+  for(int j = 0; j < numDimIdLens; j++)
+    vps.dimension_id_len_minus1[j] = bs.getBits(3);
+
+  vps.vps_nuh_layer_id_present_flag = bs.getBits(1);
+
+  vps.layer_id_in_nuh.resize(MaxLayersMinus1 + 1);
+  vps.layer_id_in_nuh[0] = 0;
+  vps.dimension_id.assign(MaxLayersMinus1 + 1, std::vector<uint8_t>(numScalabilityTypes > 0 ? numScalabilityTypes : 0, 0));
+
+  for(std::size_t i = 1; i <= MaxLayersMinus1; i++)
+  {
+    if(vps.vps_nuh_layer_id_present_flag)
+      vps.layer_id_in_nuh[i] = bs.getBits(6);
+    else
+      vps.layer_id_in_nuh[i] = (uint8_t) i;
+
+    if(!vps.splitting_flag)
+      for(int j = 0; j < numScalabilityTypes; j++)
+        vps.dimension_id[i][j] = (uint8_t) bs.getBits(vps.dimension_id_len_minus1[j] + 1);
+  }
+
+  //F.7.4.3.2.1: when splitting_flag == 1, dimension_id_len_minus1[ NumScalabilityTypes - 1 ] is inferred
+  //(last field spans the remaining bits of the 6-bit nuh_layer_id) and dimension_id[i][j] is inferred
+  uint8_t dimLen[16] = {};
+  for(int j = 0; j < numScalabilityTypes - (int) vps.splitting_flag; j++)
+    dimLen[j] = vps.dimension_id_len_minus1[j];
+
+  if(vps.splitting_flag)
+  {
+    uint8_t dimBitOffset[16] = {};
+    for(int j = 1; j < numScalabilityTypes; j++)
+      dimBitOffset[j] = (uint8_t)(dimBitOffset[j - 1] + dimLen[j - 1] + 1);
+
+    if(numScalabilityTypes > 0)
+      dimLen[numScalabilityTypes - 1] = (uint8_t)(5 - dimBitOffset[numScalabilityTypes - 1]);
+
+    for(std::size_t i = 0; i <= MaxLayersMinus1; i++)
+    {
+      uint8_t dimOff = 0;
+      for(int j = 0; j < numScalabilityTypes; j++)
+      {
+        uint8_t len = (uint8_t)(dimLen[j] + 1);
+        vps.dimension_id[i][j] = (uint8_t)((vps.layer_id_in_nuh[i] & ((1u << (dimOff + len)) - 1)) >> dimOff);
+        dimOff += len;
+      }
+    }
+  }
+  else
+    for(int j = 0; j < numScalabilityTypes; j++)
+      vps.dimension_id[0][j] = 0; //splitting_flag == 0: dimension_id[0][j] inferred to 0
+
+  //ViewOrderIdx[lId] = ScalabilityId[i][1] = dimension_id[i][j(1)] where j(1) is the field position of mask bit 1
+  int viewOrderFieldIdx = -1;
+  for(int smIdx = 0, j = 0; smIdx < 16; smIdx++)
+  {
+    if(vps.scalability_mask_flag[smIdx])
+    {
+      if(smIdx == 1)
+      {
+        viewOrderFieldIdx = j;
+        break;
+      }
+      j++;
+    }
+  }
+
+  uint8_t viewOrderIdx[64] = {};
+  for(std::size_t i = 0; i <= MaxLayersMinus1; i++)
+    if(viewOrderFieldIdx >= 0)
+      viewOrderIdx[i] = vps.dimension_id[i][viewOrderFieldIdx];
+
+  vps.num_views = 1;
+  for(std::size_t i = 1; i <= MaxLayersMinus1; i++)
+  {
+    bool newView = true;
+    for(std::size_t j = 0; j < i; j++)
+      if(viewOrderIdx[i] == viewOrderIdx[j])
+        newView = false;
+
+    if(newView)
+      vps.num_views++;
+  }
+
+  vps.view_id_len = bs.getBits(4);
+  vps.view_id_val.resize(vps.view_id_len > 0 ? vps.num_views : 0);
+  for(uint32_t i = 0; i < vps.view_id_val.size(); i++)
+    vps.view_id_val[i] = bs.getBits(vps.view_id_len);
+
+  //direct_dependency_flag and derived dependency (F-4, F-5)
+  vps.direct_dependency_flag.assign(MaxLayersMinus1 + 1, std::vector<uint8_t>(MaxLayersMinus1 + 1, 0));
+
+  for(std::size_t i = 1; i <= MaxLayersMinus1; i++)
+    for(std::size_t j = 0; j < i; j++)
+      vps.direct_dependency_flag[i][j] = bs.getBits(1);
+
+  uint8_t dependencyFlag[64][64] = {};
+  for(std::size_t i = 0; i <= MaxLayersMinus1; i++)
+    for(std::size_t j = 0; j <= MaxLayersMinus1; j++)
+    {
+      dependencyFlag[i][j] = vps.direct_dependency_flag[i][j];
+      for(std::size_t k = 0; k < i; k++)
+        if(vps.direct_dependency_flag[i][k] && dependencyFlag[k][j])
+          dependencyFlag[i][j] = 1;
+    }
+
+  vps.num_direct_ref_layers.assign(64, 0);
+  for(std::size_t i = 0; i <= MaxLayersMinus1; i++)
+  {
+    uint8_t cnt = 0;
+    for(std::size_t j = 0; j <= MaxLayersMinus1; j++)
+      cnt += vps.direct_dependency_flag[i][j];
+
+    vps.num_direct_ref_layers[vps.layer_id_in_nuh[i]] = cnt;
+  }
+
+  //NumIndependentLayers, TreePartitionLayerIdList, NumLayersInTreePartition (F-6)
+  //IdPredictedLayer / NumPredictedLayers are indexed by nuh_layer_id (F-5)
+  uint8_t numPredictedLayers[64] = {};
+  uint8_t idPredictedLayer[64][64] = {};
+  for(std::size_t i = 0; i <= MaxLayersMinus1; i++)
+  {
+    uint8_t iNuhLId = vps.layer_id_in_nuh[i];
+    for(std::size_t j = 0; j <= MaxLayersMinus1; j++)
+      if(dependencyFlag[j][i])
+        idPredictedLayer[iNuhLId][numPredictedLayers[iNuhLId]++] = vps.layer_id_in_nuh[j];
+  }
+
+  uint8_t layerIdInListFlag[64] = {};
+  uint8_t numLayersInTreePartition[64] = {};
+  std::vector<std::vector<uint8_t> > treePartitionLayerIdList;
+
+  for(std::size_t i = 0, k = 0; i <= MaxLayersMinus1; i++)
+  {
+    uint8_t iNuhLId = vps.layer_id_in_nuh[i];
+    if(vps.num_direct_ref_layers[iNuhLId] != 0)
+      continue;
+
+    treePartitionLayerIdList.push_back(std::vector<uint8_t>());
+    treePartitionLayerIdList[k].push_back(iNuhLId);
+    uint8_t h = 1;
+
+    for(uint8_t j = 0; j < numPredictedLayers[iNuhLId]; j++)
+    {
+      uint8_t predLId = idPredictedLayer[iNuhLId][j];
+      if(!layerIdInListFlag[predLId])
+      {
+        treePartitionLayerIdList[k].push_back(predLId);
+        layerIdInListFlag[predLId] = 1;
+        h++;
+      }
+    }
+
+    numLayersInTreePartition[k++] = h;
+  }
+
+  vps.num_independent_layers = (uint32_t) treePartitionLayerIdList.size();
+
+  //num_add_layer_sets (F-7..F-9)
+  vps.num_add_layer_sets = 0;
+  if(vps.num_independent_layers > 1)
+  {
+    vps.num_add_layer_sets = bs.getGolombU();
+
+    if(vps.num_add_layer_sets > 1023)
+    {
+      onWarning("VpsExtension: num_add_layer_sets is too large", &info, Parser::OUT_OF_RANGE);
+      return;
+    }
+
+    vps.highest_layer_idx_plus1.assign(vps.num_add_layer_sets, std::vector<uint8_t>());
+    for(uint32_t i = 0; i < vps.num_add_layer_sets; i++)
+    {
+      vps.highest_layer_idx_plus1[i].resize(vps.num_independent_layers);
+      for(std::size_t j = 1; j < vps.num_independent_layers; j++)
+        vps.highest_layer_idx_plus1[i][j] = (uint8_t) bs.getBits(cceilLog2(numLayersInTreePartition[j] + 1));
+    }
+  }
+
+  vps.vps_sub_layers_max_minus1_present_flag = bs.getBits(1);
+  vps.sub_layers_vps_max_minus1.assign(MaxLayersMinus1 + 1, (uint8_t) vps.vps_max_sub_layers_minus1);
+  if(vps.vps_sub_layers_max_minus1_present_flag)
+    for(std::size_t i = 0; i <= MaxLayersMinus1; i++)
+      vps.sub_layers_vps_max_minus1[i] = (uint8_t) bs.getBits(3);
+
+  vps.max_tid_ref_present_flag = bs.getBits(1);
+  if(vps.max_tid_ref_present_flag)
+  {
+    vps.max_tid_il_ref_pics_plus1.assign(MaxLayersMinus1 + 1, std::vector<uint8_t>(MaxLayersMinus1 + 1, 7));
+    for(std::size_t i = 0; i < MaxLayersMinus1; i++)
+      for(std::size_t j = i + 1; j <= MaxLayersMinus1; j++)
+        if(vps.direct_dependency_flag[j][i])
+          vps.max_tid_il_ref_pics_plus1[i][j] = (uint8_t) bs.getBits(3);
+  }
+
+  vps.default_ref_layers_active_flag = bs.getBits(1);
+
+  vps.vps_num_profile_tier_level_minus1 = bs.getGolombU();
+
+  std::size_t start = vps.vps_base_layer_internal_flag ? 2 : 1;
+  vps.vps_profile_present_flag.assign(vps.vps_num_profile_tier_level_minus1 > 0 ? vps.vps_num_profile_tier_level_minus1 : 0, 0);
+  vps.vps_additional_profile_tier_level.clear();
+
+  for(uint32_t i = (uint32_t) start; i <= vps.vps_num_profile_tier_level_minus1; i++)
+  {
+    uint8_t profilePresent = bs.getBits(1);
+    vps.vps_additional_profile_tier_level.push_back(processProfileTierLevel(vps.vps_max_sub_layers_minus1, bs, info, profilePresent));
+
+    if(i - start < vps.vps_profile_present_flag.size())
+      vps.vps_profile_present_flag[i - start] = profilePresent;
+  }
+
+  vps.num_layer_sets = vps.vps_num_layer_sets_minus1 + 1 + vps.num_add_layer_sets;
+
+  //LayerSetLayerIdList: sets 0..vps_num_layer_sets_minus1 from layer_id_included_flag, additional sets from F-9
+  vps.layer_set_layer_id_list.assign(vps.num_layer_sets, std::vector<uint8_t>());
+  vps.num_layers_in_id_list.assign(vps.num_layer_sets, 0);
+
+  for(std::size_t j = 0; j <= MaxLayersMinus1; j++)
+    vps.layer_set_layer_id_list[0].push_back(vps.layer_id_in_nuh[j]);
+  vps.num_layers_in_id_list[0] = (uint32_t) vps.layer_set_layer_id_list[0].size();
+
+  for(uint32_t lsIdx = 1; lsIdx <= vps.vps_num_layer_sets_minus1 && lsIdx < vps.num_layer_sets; lsIdx++)
+  {
+    for(uint8_t j = 0; j <= vps.vps_max_layer_id; j++)
+      if(vps.layer_id_included_flag.size() > lsIdx && vps.layer_id_included_flag[lsIdx].size() > j && vps.layer_id_included_flag[lsIdx][j])
+        vps.layer_set_layer_id_list[lsIdx].push_back(j);
+
+    vps.num_layers_in_id_list[lsIdx] = (uint32_t) vps.layer_set_layer_id_list[lsIdx].size();
+  }
+
+  for(uint32_t i = 0; i < vps.num_add_layer_sets; i++)
+  {
+    uint32_t lsIdx = vps.vps_num_layer_sets_minus1 + 1 + i;
+    if(lsIdx >= vps.num_layer_sets)
+      break;
+
+    for(std::size_t treeIdx = 1; treeIdx < vps.num_independent_layers; treeIdx++)
+      for(uint8_t layerCnt = 0; layerCnt < vps.highest_layer_idx_plus1[i][treeIdx]; layerCnt++)
+        vps.layer_set_layer_id_list[lsIdx].push_back(treePartitionLayerIdList[treeIdx][layerCnt]);
+
+    vps.num_layers_in_id_list[lsIdx] = (uint32_t) vps.layer_set_layer_id_list[lsIdx].size();
+  }
+
+  //LayerIdxInVps lookup by nuh_layer_id
+  uint8_t layerIdxInVps[64] = {};
+  for(std::size_t i = 0; i <= MaxLayersMinus1; i++)
+    if(vps.layer_id_in_nuh[i] < 64)
+      layerIdxInVps[vps.layer_id_in_nuh[i]] = (uint8_t) i;
+
+  //MaxSubLayersInLayerSetMinus1 (F-10)
+  vps.max_sub_layers_in_layer_set_minus1.assign(vps.num_layer_sets, 0);
+  for(uint32_t i = 0; i < vps.num_layer_sets; i++)
+  {
+    uint8_t maxSl = 0;
+    for(uint32_t k = 0; k < vps.num_layers_in_id_list[i]; k++)
+    {
+      uint8_t lId = vps.layer_set_layer_id_list[i][k];
+      uint8_t sl = vps.sub_layers_vps_max_minus1[layerIdxInVps[lId < 64 ? lId : 0]];
+      if(sl > maxSl)
+        maxSl = sl;
+    }
+    vps.max_sub_layers_in_layer_set_minus1[i] = maxSl;
+  }
+
+  //OLS (F-11..F-13)
+  if(vps.num_layer_sets > 1)
+  {
+    vps.num_add_olss = bs.getGolombU();
+    vps.default_output_layer_idc = bs.getBits(2);
+
+    if(vps.num_add_olss > 1023)
+    {
+      onWarning("VpsExtension: num_add_olss is too large", &info, Parser::OUT_OF_RANGE);
+      return;
+    }
+  }
+
+  uint8_t defaultOutputLayerIdc = vps.default_output_layer_idc > 2 ? 2 : vps.default_output_layer_idc;
+  vps.num_output_layer_sets = vps.num_add_olss + vps.num_layer_sets;
+  vps.ols_idx_to_ls_idx.assign(vps.num_output_layer_sets, 0);
+  vps.layer_set_idx_for_ols_minus1.assign(vps.num_output_layer_sets, 0);
+  vps.output_layer_flag.assign(vps.num_output_layer_sets, std::vector<uint8_t>());
+  vps.output_layer_flag_derived.assign(vps.num_output_layer_sets, std::vector<uint8_t>());
+  vps.profile_tier_level_idx.assign(vps.num_output_layer_sets, std::vector<uint8_t>());
+  vps.necessary_layer_flag.assign(vps.num_output_layer_sets, std::vector<uint8_t>());
+  vps.alt_output_layer_flag.assign(vps.num_output_layer_sets, 0);
+
+  for(uint32_t i = 1; i < vps.num_output_layer_sets; i++)
+  {
+    if(vps.num_layer_sets > 2 && i >= vps.num_layer_sets)
+      vps.layer_set_idx_for_ols_minus1[i] = bs.getBits(cceilLog2(vps.num_layer_sets - 1));
+
+    vps.ols_idx_to_ls_idx[i] = (i < vps.num_layer_sets) ? i : vps.layer_set_idx_for_ols_minus1[i] + 1;
+
+    if(i > vps.vps_num_layer_sets_minus1 || defaultOutputLayerIdc == 2)
+    {
+      vps.output_layer_flag[i].resize(vps.num_layers_in_id_list[vps.ols_idx_to_ls_idx[i]]);
+      for(uint32_t j = 0; j < vps.num_layers_in_id_list[vps.ols_idx_to_ls_idx[i]]; j++)
+        vps.output_layer_flag[i][j] = bs.getBits(1);
+    }
+
+    //OutputLayerFlag derivation + NumOutputLayersInOutputLayerSet, OlsHighestOutputLayerId (F-12)
+    uint32_t lsIdx = vps.ols_idx_to_ls_idx[i];
+    uint32_t numLayers = vps.num_layers_in_id_list[lsIdx];
+    vps.output_layer_flag_derived[i].assign(numLayers, 0);
+    uint32_t numOut = 0;
+    uint8_t highestOutId = 0;
+
+    for(uint32_t j = 0; j < numLayers; j++)
+    {
+      if(i <= vps.vps_num_layer_sets_minus1 && defaultOutputLayerIdc != 2)
+      {
+        if(defaultOutputLayerIdc == 0)
+          vps.output_layer_flag_derived[i][j] = 1;
+        else //idc 1: only the highest nuh_layer_id
+        {
+          uint8_t highest = 0;
+          for(uint32_t k = 0; k < numLayers; k++)
+            if(vps.layer_set_layer_id_list[lsIdx][k] > highest)
+              highest = vps.layer_set_layer_id_list[lsIdx][k];
+          vps.output_layer_flag_derived[i][j] = (vps.layer_set_layer_id_list[lsIdx][j] == highest) ? 1 : 0;
+        }
+      }
+      else if(j < vps.output_layer_flag[i].size())
+        vps.output_layer_flag_derived[i][j] = vps.output_layer_flag[i][j];
+
+      if(vps.output_layer_flag_derived[i][j])
+      {
+        numOut++;
+        highestOutId = vps.layer_set_layer_id_list[lsIdx][j];
+      }
+    }
+
+    //NecessaryLayerFlag (F-13)
+    vps.necessary_layer_flag[i].assign(numLayers, 0);
+    for(uint32_t j = 0; j < numLayers; j++)
+    {
+      if(!vps.output_layer_flag_derived[i][j])
+        continue;
+
+      vps.necessary_layer_flag[i][j] = 1;
+      uint8_t currLayerId = vps.layer_set_layer_id_list[lsIdx][j];
+      for(uint32_t r = 0; r < j; r++)
+      {
+        uint8_t refLayerId = vps.layer_set_layer_id_list[lsIdx][r];
+        if(dependencyFlag[layerIdxInVps[currLayerId]][layerIdxInVps[refLayerId]])
+          vps.necessary_layer_flag[i][r] = 1;
+      }
+    }
+
+    vps.profile_tier_level_idx[i].assign(numLayers, 0);
+    for(uint32_t j = 0; j < numLayers; j++)
+      if(vps.necessary_layer_flag[i][j] && vps.vps_num_profile_tier_level_minus1 > 0)
+        vps.profile_tier_level_idx[i][j] = (uint8_t) bs.getBits(cceilLog2(vps.vps_num_profile_tier_level_minus1 + 1));
+
+    if(numOut == 1 && highestOutId < vps.num_direct_ref_layers.size() && vps.num_direct_ref_layers[highestOutId] > 0)
+      vps.alt_output_layer_flag[i] = bs.getBits(1);
+  }
+
+  if(vps.num_output_layer_sets > 0 && vps.num_layers_in_id_list.size() > 0)
+  {
+    //OLS 0 defaults: layer set 0, all layers output unless derived otherwise
+    uint32_t numLayers0 = vps.num_layers_in_id_list[0];
+    vps.ols_idx_to_ls_idx[0] = 0;
+    vps.output_layer_flag_derived[0].assign(numLayers0, 1);
+    vps.necessary_layer_flag[0].assign(numLayers0, 1);
+    vps.profile_tier_level_idx[0].assign(numLayers0, 0);
+  }
+
+  vps.vps_num_rep_formats_minus1 = bs.getGolombU();
+
+  if(vps.vps_num_rep_formats_minus1 > 255)
+  {
+    onWarning("VpsExtension: vps_num_rep_formats_minus1 is too large", &info, Parser::OUT_OF_RANGE);
+    return;
+  }
+
+  vps.rep_formats.resize(vps.vps_num_rep_formats_minus1 + 1);
+  for(uint32_t i = 0; i <= vps.vps_num_rep_formats_minus1; i++)
+  {
+    RepFormat &rf = vps.rep_formats[i];
+    rf.toDefault();
+    rf.pic_width_vps_in_luma_samples = (uint16_t) bs.getBits(16);
+    rf.pic_height_vps_in_luma_samples = (uint16_t) bs.getBits(16);
+
+    rf.chroma_and_bit_depth_vps_present_flag = bs.getBits(1);
+    if(rf.chroma_and_bit_depth_vps_present_flag)
+    {
+      rf.chroma_format_vps_idc = (uint8_t) bs.getBits(2);
+      if(rf.chroma_format_vps_idc == 3)
+        rf.separate_colour_plane_vps_flag = bs.getBits(1);
+      rf.bit_depth_vps_luma_minus8 = (uint8_t) bs.getBits(4);
+      rf.bit_depth_vps_chroma_minus8 = (uint8_t) bs.getBits(4);
+    }
+
+    rf.conformance_window_vps_flag = bs.getBits(1);
+    if(rf.conformance_window_vps_flag)
+    {
+      rf.conf_win_vps_left_offset = bs.getGolombU();
+      rf.conf_win_vps_right_offset = bs.getGolombU();
+      rf.conf_win_vps_top_offset = bs.getGolombU();
+      rf.conf_win_vps_bottom_offset = bs.getGolombU();
+    }
+  }
+
+  if(vps.vps_num_rep_formats_minus1 > 0)
+  {
+    vps.rep_format_idx_present_flag = bs.getBits(1);
+
+    if(vps.rep_format_idx_present_flag)
+    {
+      std::size_t startIdx = vps.vps_base_layer_internal_flag ? 1 : 0;
+      vps.vps_rep_format_idx.assign(MaxLayersMinus1 + 1, 0);
+      for(std::size_t i = startIdx; i <= MaxLayersMinus1; i++)
+        vps.vps_rep_format_idx[i] = (uint8_t) bs.getBits(cceilLog2(vps.vps_num_rep_formats_minus1 + 1));
+    }
+  }
+
+  vps.max_one_active_ref_layer_flag = bs.getBits(1);
+  vps.vps_poc_lsb_aligned_flag = bs.getBits(1);
+
+  vps.poc_lsb_not_present_flag.assign(MaxLayersMinus1 + 1, 0);
+  for(std::size_t i = 1; i <= MaxLayersMinus1; i++)
+    if(vps.layer_id_in_nuh[i] < vps.num_direct_ref_layers.size() && vps.num_direct_ref_layers[vps.layer_id_in_nuh[i]] == 0)
+      vps.poc_lsb_not_present_flag[i] = bs.getBits(1);
+
+  //dpb_size (F.7.3.2.1.3)
+  vps.sub_layer_flag_info_present_flag.assign(vps.num_output_layer_sets, 0);
+  vps.sub_layer_dpb_info_present_flag.assign(vps.num_output_layer_sets, std::vector<uint8_t>());
+  vps.max_vps_dec_pic_buffering_minus1.assign(vps.num_output_layer_sets, std::vector<std::vector<uint32_t> >());
+  vps.max_vps_num_reorder_pics.assign(vps.num_output_layer_sets, std::vector<uint32_t>());
+  vps.max_vps_latency_increase_plus1.assign(vps.num_output_layer_sets, std::vector<uint32_t>());
+
+  for(uint32_t i = 1; i < vps.num_output_layer_sets; i++)
+  {
+    uint32_t currLsIdx = vps.ols_idx_to_ls_idx[i];
+    vps.sub_layer_flag_info_present_flag[i] = bs.getBits(1);
+
+    uint32_t maxSl = vps.max_sub_layers_in_layer_set_minus1[currLsIdx];
+    uint32_t numLayers = vps.num_layers_in_id_list[currLsIdx];
+
+    vps.sub_layer_dpb_info_present_flag[i].assign(maxSl + 1, 1);
+    vps.max_vps_num_reorder_pics[i].assign(maxSl + 1, 0);
+    vps.max_vps_latency_increase_plus1[i].assign(maxSl + 1, 0);
+    vps.max_vps_dec_pic_buffering_minus1[i].assign(numLayers, std::vector<uint32_t>(maxSl + 1, 0));
+
+    for(uint32_t j = 0; j <= maxSl; j++)
+    {
+      if(j > 0 && vps.sub_layer_flag_info_present_flag[i])
+        vps.sub_layer_dpb_info_present_flag[i][j] = bs.getBits(1);
+
+      if(!vps.sub_layer_dpb_info_present_flag[i][j])
+        continue;
+
+      for(uint32_t k = 0; k < numLayers; k++)
+        if(k < vps.necessary_layer_flag[i].size() && vps.necessary_layer_flag[i][k] &&
+           (vps.vps_base_layer_internal_flag || vps.layer_set_layer_id_list[currLsIdx][k] != 0))
+          vps.max_vps_dec_pic_buffering_minus1[i][k][j] = bs.getGolombU();
+
+      vps.max_vps_num_reorder_pics[i][j] = bs.getGolombU();
+      vps.max_vps_latency_increase_plus1[i][j] = bs.getGolombU();
+    }
+  }
+
+  vps.vps_extension_parsed = 1;
 }
 
 
@@ -995,67 +1612,71 @@ void HevcParserImpl::processSEI(std::shared_ptr<SEI> psei, BitstreamReader &bs, 
 }
 
 
-ProfileTierLevel HevcParserImpl::processProfileTierLevel(std::size_t max_sub_layers_minus1, BitstreamReader &bs, const Parser::Info &info)
+ProfileTierLevel HevcParserImpl::processProfileTierLevel(std::size_t max_sub_layers_minus1, BitstreamReader &bs, const Parser::Info &info, uint8_t profile_present_flag)
 {
   ProfileTierLevel ptl;
 
   ptl.toDefault();
 
-  ptl.general_profile_space = bs.getBits(2);
-  ptl.general_tier_flag = bs.getBits(1);
-  ptl.general_profile_idc = bs.getBits(5);
-
-  for(std::size_t i=0; i<32; i++)
-    ptl.general_profile_compatibility_flag[i] = bs.getBits(1);
-
-  ptl.general_progressive_source_flag = bs.getBits(1);
-  ptl.general_interlaced_source_flag = bs.getBits(1);
-  ptl.general_non_packed_constraint_flag = bs.getBits(1);
-  ptl.general_frame_only_constraint_flag = bs.getBits(1);
-
-  //ITU-T H.265 7.3.3: the 44 bits below have a fixed total length for every profile
-  if(ptlExtensionPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+  if(profile_present_flag)
   {
-    ptl.general_max_12bit_constraint_flag = bs.getBits(1);
-    ptl.general_max_10bit_constraint_flag = bs.getBits(1);
-    ptl.general_max_8bit_constraint_flag = bs.getBits(1);
-    ptl.general_max_422chroma_constraint_flag = bs.getBits(1);
-    ptl.general_max_420chroma_constraint_flag = bs.getBits(1);
-    ptl.general_max_monochrome_constraint_flag = bs.getBits(1);
-    ptl.general_intra_constraint_flag = bs.getBits(1);
-    ptl.general_one_picture_only_constraint_flag = bs.getBits(1);
-    ptl.general_lower_bit_rate_constraint_flag = bs.getBits(1);
+    ptl.general_profile_space = bs.getBits(2);
+    ptl.general_tier_flag = bs.getBits(1);
+    ptl.general_profile_idc = bs.getBits(5);
 
-    if(ptlMax14bitConstraintPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+    for(std::size_t i=0; i<32; i++)
+      ptl.general_profile_compatibility_flag[i] = bs.getBits(1);
+
+    ptl.general_progressive_source_flag = bs.getBits(1);
+    ptl.general_interlaced_source_flag = bs.getBits(1);
+    ptl.general_non_packed_constraint_flag = bs.getBits(1);
+    ptl.general_frame_only_constraint_flag = bs.getBits(1);
+
+    //ITU-T H.265 7.3.3: the 44 bits below have a fixed total length for every profile
+    if(ptlExtensionPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
     {
-      ptl.general_max_14bit_constraint_flag = bs.getBits(1);
-      //getBits() is used instead of skipBits() below: skipBits() handles emulation prevention bytes inconsistently (docs/known-issues.md)
+      ptl.general_max_12bit_constraint_flag = bs.getBits(1);
+      ptl.general_max_10bit_constraint_flag = bs.getBits(1);
+      ptl.general_max_8bit_constraint_flag = bs.getBits(1);
+      ptl.general_max_422chroma_constraint_flag = bs.getBits(1);
+      ptl.general_max_420chroma_constraint_flag = bs.getBits(1);
+      ptl.general_max_monochrome_constraint_flag = bs.getBits(1);
+      ptl.general_intra_constraint_flag = bs.getBits(1);
+      ptl.general_one_picture_only_constraint_flag = bs.getBits(1);
+      ptl.general_lower_bit_rate_constraint_flag = bs.getBits(1);
+
+      if(ptlMax14bitConstraintPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+      {
+        ptl.general_max_14bit_constraint_flag = bs.getBits(1);
+        //getBits() is used instead of skipBits() below: skipBits() handles emulation prevention bytes inconsistently (docs/known-issues.md)
+        bs.getBits(32);
+        bs.getBits(1); //general_reserved_zero_33bits
+      }
+      else
+      {
+        bs.getBits(32);
+        bs.getBits(2); //general_reserved_zero_34bits
+      }
+    }
+    else if(ptl.general_profile_idc == 2 || ptl.general_profile_compatibility_flag[2])
+    {
+      bs.getBits(7); //general_reserved_zero_7bits
+      ptl.general_one_picture_only_constraint_flag = bs.getBits(1);
       bs.getBits(32);
-      bs.getBits(1); //general_reserved_zero_33bits
+      bs.getBits(3); //general_reserved_zero_35bits
     }
     else
     {
       bs.getBits(32);
-      bs.getBits(2); //general_reserved_zero_34bits
+      bs.getBits(11); //general_reserved_zero_43bits
     }
-  }
-  else if(ptl.general_profile_idc == 2 || ptl.general_profile_compatibility_flag[2])
-  {
-    bs.getBits(7); //general_reserved_zero_7bits
-    ptl.general_one_picture_only_constraint_flag = bs.getBits(1);
-    bs.getBits(32);
-    bs.getBits(3); //general_reserved_zero_35bits
-  }
-  else
-  {
-    bs.getBits(32);
-    bs.getBits(11); //general_reserved_zero_43bits
-  }
 
-  if(ptlInbldFlagPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
-    ptl.general_inbld_flag = bs.getBits(1);
-  else
-    bs.getBits(1); //general_reserved_zero_bit
+    if(ptlInbldFlagPresent(ptl.general_profile_idc, ptl.general_profile_compatibility_flag))
+      ptl.general_inbld_flag = bs.getBits(1);
+    else
+      bs.getBits(1); //general_reserved_zero_bit
+
+  }
 
   ptl.general_level_idc = bs.getBits(8);
 

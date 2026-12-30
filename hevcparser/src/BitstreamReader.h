@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <climits>
 
 class BitstreamReader
 {
@@ -17,6 +18,8 @@ public:
 
   std::size_t available();
   std::size_t availableInNalU();
+
+  bool isByteAligned() { return m_posInBase == CHAR_BIT - 1; }
 
 private:
   const uint8_t              *m_ptr;

@@ -116,6 +116,8 @@ void HEVCInfoWriter::writeNALHeader(const NALUInfo& naluInfo, std::ostream &out)
 void HEVCInfoWriter::writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out)
 {
   out << "\t" << "vps_video_parameter_set_id = " << (int) pVPS -> vps_video_parameter_set_id << std::endl;
+  out << "\t" << "vps_base_layer_internal_flag = " << (int) pVPS -> vps_base_layer_internal_flag << std::endl;
+  out << "\t" << "vps_base_layer_available_flag = " << (int) pVPS -> vps_base_layer_available_flag << std::endl;
   out << "\t" << "vps_max_layers_minus1 = " << (int) pVPS -> vps_max_layers_minus1 << std::endl;
   out << "\t" << "vps_max_sub_layers_minus1 = " << (int) pVPS -> vps_max_sub_layers_minus1 << std::endl;
   out << "\t" << "vps_temporal_id_nesting_flag = " << (int) pVPS -> vps_temporal_id_nesting_flag << std::endl;
@@ -188,6 +190,249 @@ void HEVCInfoWriter::writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out
   }
 
   out << "\t" << "vps_extension_flag = " << (int) pVPS -> vps_extension_flag << std::endl;
+
+  if(pVPS -> vps_extension_parsed)
+    writeVpsExtension(pVPS, out);
+}
+
+
+void HEVCInfoWriter::writeVpsExtension(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out)
+{
+  const std::string p = "\t";
+
+  out << p << "if( vps_extension_flag )" << std::endl;
+
+  out << p << "vps_extension:" << std::endl;
+
+  const std::string p1 = p + "\t";
+
+  out << p1 << "profile_tier_level( 0, " << (int) pVPS -> vps_max_sub_layers_minus1 << ")" << std::endl;
+  out << p1 << "\t" << "general_level_idc = " << (int) pVPS -> vps_extension_profile_tier_level.general_level_idc << std::endl;
+
+  out << p1 << "splitting_flag = " << (int) pVPS -> splitting_flag << std::endl;
+
+  out << p1 << "scalability_mask_flag[ 0..15 ] = { ";
+  for(std::size_t i = 0; i < 16; i++)
+    out << (int) pVPS -> scalability_mask_flag[i] << ", ";
+  out << "}" << std::endl;
+
+  out << p1 << "dimension_id_len_minus1 = { ";
+  for(std::size_t j = 0; j < pVPS -> dimension_id_len_minus1.size(); j++)
+    out << (int) pVPS -> dimension_id_len_minus1[j] << ", ";
+  out << "}" << std::endl;
+
+  out << p1 << "vps_nuh_layer_id_present_flag = " << (int) pVPS -> vps_nuh_layer_id_present_flag << std::endl;
+
+  out << p1 << "for( i = 1; i <= MaxLayersMinus1; i++ )" << std::endl;
+  for(std::size_t i = 1; i < pVPS -> layer_id_in_nuh.size(); i++)
+  {
+    out << p1 << "\t" << "layer[" << i << "]" << std::endl;
+
+    if(pVPS -> vps_nuh_layer_id_present_flag)
+      out << p1 << "\t\t" << "layer_id_in_nuh = " << (int) pVPS -> layer_id_in_nuh[i] << std::endl;
+    else
+      out << p1 << "\t\t" << "( layer_id_in_nuh inferred = " << (int) pVPS -> layer_id_in_nuh[i] << " )" << std::endl;
+
+    if(!pVPS -> splitting_flag)
+    {
+      out << p1 << "\t\t" << "dimension_id = { ";
+      for(std::size_t j = 0; j < (i < pVPS -> dimension_id.size() ? pVPS -> dimension_id[i].size() : 0); j++)
+        out << (int) pVPS -> dimension_id[i][j] << ", ";
+      out << "}" << std::endl;
+    }
+  }
+
+  out << p1 << "view_id_len = " << (int) pVPS -> view_id_len << "  ( NumViews = " << pVPS -> num_views << ")" << std::endl;
+  if(pVPS -> view_id_len > 0)
+  {
+    out << p1 << "\t" << "if( view_id_len > 0 )" << std::endl;
+    out << p1 << "\t" << "view_id_val = { ";
+    for(std::size_t i = 0; i < pVPS -> view_id_val.size(); i++)
+      out << pVPS -> view_id_val[i] << ", ";
+    out << "}" << std::endl;
+  }
+
+  out << p1 << "for( i = 1; i <= MaxLayersMinus1; i++ ) for( j = 0; j < i; j++ )" << std::endl;
+  for(std::size_t i = 1; i < pVPS -> direct_dependency_flag.size(); i++)
+  {
+    out << p1 << "\t" << "direct_dependency_flag[" << i << "] = { ";
+    for(std::size_t j = 0; j < i; j++)
+      out << (int) pVPS -> direct_dependency_flag[i][j] << ", ";
+    out << "}" << std::endl;
+  }
+
+  out << p1 << "( NumIndependentLayers = " << pVPS -> num_independent_layers << " )" << std::endl;
+
+  if(pVPS -> num_independent_layers > 1)
+  {
+    out << p1 << "num_add_layer_sets = " << pVPS -> num_add_layer_sets << std::endl;
+    out << p1 << "for( i = 0; i < num_add_layer_sets; i++ ) for( j = 1; j < NumIndependentLayers; j++ )" << std::endl;
+    for(uint32_t i = 0; i < pVPS -> num_add_layer_sets && i < pVPS -> highest_layer_idx_plus1.size(); i++)
+    {
+      out << p1 << "\t" << "highest_layer_idx_plus1[" << i << "] = { ";
+      for(std::size_t j = 1; j < pVPS -> highest_layer_idx_plus1[i].size(); j++)
+        out << (int) pVPS -> highest_layer_idx_plus1[i][j] << ", ";
+      out << "}" << std::endl;
+    }
+  }
+
+  out << p1 << "vps_sub_layers_max_minus1_present_flag = " << (int) pVPS -> vps_sub_layers_max_minus1_present_flag << std::endl;
+  if(pVPS -> vps_sub_layers_max_minus1_present_flag)
+  {
+    out << p1 << "sub_layers_vps_max_minus1 = { ";
+    for(std::size_t i = 0; i < pVPS -> sub_layers_vps_max_minus1.size(); i++)
+      out << (int) pVPS -> sub_layers_vps_max_minus1[i] << ", ";
+    out << "}" << std::endl;
+  }
+
+  out << p1 << "max_tid_ref_present_flag = " << (int) pVPS -> max_tid_ref_present_flag << std::endl;
+  if(pVPS -> max_tid_ref_present_flag)
+    for(std::size_t i = 0; i < pVPS -> max_tid_il_ref_pics_plus1.size(); i++)
+      for(std::size_t j = i + 1; j < pVPS -> max_tid_il_ref_pics_plus1[i].size(); j++)
+        if(j < pVPS -> direct_dependency_flag.size() && i < pVPS -> direct_dependency_flag[j].size() &&
+           pVPS -> direct_dependency_flag[j][i])
+          out << p1 << "\t" << "max_tid_il_ref_pics_plus1[" << i << "][" << j << "] = "
+              << (int) pVPS -> max_tid_il_ref_pics_plus1[i][j] << std::endl;
+
+  out << p1 << "default_ref_layers_active_flag = " << (int) pVPS -> default_ref_layers_active_flag << std::endl;
+
+  out << p1 << "vps_num_profile_tier_level_minus1 = " << pVPS -> vps_num_profile_tier_level_minus1 << std::endl;
+  for(uint32_t k = 0; k < pVPS -> vps_additional_profile_tier_level.size(); k++)
+  {
+    out << p1 << "\t" << "vps_profile_present_flag = "
+        << (int) (k < pVPS -> vps_profile_present_flag.size() ? pVPS -> vps_profile_present_flag[k] : 0) << std::endl;
+    writeProfileTierLevel(pVPS -> vps_additional_profile_tier_level[k], out, p1 + "\t");
+  }
+
+  if(pVPS -> num_layer_sets > 1)
+  {
+    out << p1 << "num_add_olss = " << pVPS -> num_add_olss << std::endl;
+    out << p1 << "default_output_layer_idc = " << (int) pVPS -> default_output_layer_idc << std::endl;
+  }
+
+  out << p1 << "( NumLayerSets = " << pVPS -> num_layer_sets << ", NumOutputLayerSets = " << pVPS -> num_output_layer_sets << " )" << std::endl;
+  for(uint32_t i = 1; i < pVPS -> num_output_layer_sets && i < pVPS -> profile_tier_level_idx.size(); i++)
+  {
+    out << p1 << "ols[" << i << "] OlsIdxToLsIdx = "
+        << (i < pVPS -> ols_idx_to_ls_idx.size() ? pVPS -> ols_idx_to_ls_idx[i] : 0) << std::endl;
+
+    if(i < pVPS -> layer_set_idx_for_ols_minus1.size() && pVPS -> num_layer_sets > 2 && i >= pVPS -> num_layer_sets)
+      out << p1 << "\t" << "layer_set_idx_for_ols_minus1[" << i << "] = " << pVPS -> layer_set_idx_for_ols_minus1[i] << std::endl;
+
+    if(i < pVPS -> output_layer_flag.size() && !pVPS -> output_layer_flag[i].empty())
+    {
+      out << p1 << "\t" << "output_layer_flag[" << i << "] = { ";
+      for(std::size_t j = 0; j < pVPS -> output_layer_flag[i].size(); j++)
+        out << (int) pVPS -> output_layer_flag[i][j] << ", ";
+      out << "}" << std::endl;
+    }
+
+    //profile_tier_level_idx is read only when vps_num_profile_tier_level_minus1 > 0
+    if(pVPS -> vps_num_profile_tier_level_minus1 > 0)
+    {
+      out << p1 << "\t" << "profile_tier_level_idx[" << i << "] = { ";
+      for(std::size_t j = 0; j < pVPS -> profile_tier_level_idx[i].size(); j++)
+        out << (int) pVPS -> profile_tier_level_idx[i][j] << ", ";
+      out << "}" << std::endl;
+    }
+
+    //alt_output_layer_flag is present only for single-output OLS whose highest output layer has direct ref layers
+    uint32_t olsLsIdx = i < pVPS -> ols_idx_to_ls_idx.size() ? pVPS -> ols_idx_to_ls_idx[i] : 0;
+    uint32_t numOut = 0;
+    uint8_t highestOutId = 0;
+
+    if(olsLsIdx < pVPS -> layer_set_layer_id_list.size() && i < pVPS -> output_layer_flag_derived.size())
+      for(std::size_t j = 0; j < pVPS -> output_layer_flag_derived[i].size() && j < pVPS -> layer_set_layer_id_list[olsLsIdx].size(); j++)
+        if(pVPS -> output_layer_flag_derived[i][j])
+        {
+          numOut++;
+          highestOutId = pVPS -> layer_set_layer_id_list[olsLsIdx][j];
+        }
+
+    if(numOut == 1 && highestOutId < pVPS -> num_direct_ref_layers.size() && pVPS -> num_direct_ref_layers[highestOutId] > 0 &&
+       i < pVPS -> alt_output_layer_flag.size())
+      out << p1 << "\t" << "alt_output_layer_flag[" << i << "] = " << (int) pVPS -> alt_output_layer_flag[i] << std::endl;
+  }
+
+  out << p1 << "vps_num_rep_formats_minus1 = " << pVPS -> vps_num_rep_formats_minus1 << std::endl;
+  for(uint32_t i = 0; i <= pVPS -> vps_num_rep_formats_minus1 && i < pVPS -> rep_formats.size(); i++)
+  {
+    const HEVC::RepFormat &rf = pVPS -> rep_formats[i];
+
+    out << p1 << "\t" << "rep_format[" << i << "]:" << std::endl;
+    out << p1 << "\t\t" << "pic_width_vps_in_luma_samples = " << rf.pic_width_vps_in_luma_samples << std::endl;
+    out << p1 << "\t\t" << "pic_height_vps_in_luma_samples = " << rf.pic_height_vps_in_luma_samples << std::endl;
+    out << p1 << "\t\t" << "chroma_and_bit_depth_vps_present_flag = " << (int) rf.chroma_and_bit_depth_vps_present_flag << std::endl;
+
+    if(rf.chroma_and_bit_depth_vps_present_flag)
+    {
+      out << p1 << "\t\t" << "chroma_format_vps_idc = " << (int) rf.chroma_format_vps_idc << std::endl;
+      if(rf.chroma_format_vps_idc == 3)
+        out << p1 << "\t\t" << "separate_colour_plane_vps_flag = " << (int) rf.separate_colour_plane_vps_flag << std::endl;
+      out << p1 << "\t\t" << "bit_depth_vps_luma_minus8 = " << (int) rf.bit_depth_vps_luma_minus8 << std::endl;
+      out << p1 << "\t\t" << "bit_depth_vps_chroma_minus8 = " << (int) rf.bit_depth_vps_chroma_minus8 << std::endl;
+    }
+
+    out << p1 << "\t\t" << "conformance_window_vps_flag = " << (int) rf.conformance_window_vps_flag << std::endl;
+    if(rf.conformance_window_vps_flag)
+    {
+      out << p1 << "\t\t" << "conf_win_vps_left_offset = " << rf.conf_win_vps_left_offset << std::endl;
+      out << p1 << "\t\t" << "conf_win_vps_right_offset = " << rf.conf_win_vps_right_offset << std::endl;
+      out << p1 << "\t\t" << "conf_win_vps_top_offset = " << rf.conf_win_vps_top_offset << std::endl;
+      out << p1 << "\t\t" << "conf_win_vps_bottom_offset = " << rf.conf_win_vps_bottom_offset << std::endl;
+    }
+  }
+
+  if(pVPS -> vps_num_rep_formats_minus1 > 0)
+  {
+    out << p1 << "rep_format_idx_present_flag = " << (int) pVPS -> rep_format_idx_present_flag << std::endl;
+
+    if(pVPS -> rep_format_idx_present_flag)
+    {
+      out << p1 << "vps_rep_format_idx = { ";
+      for(std::size_t i = 0; i < pVPS -> vps_rep_format_idx.size(); i++)
+        out << (int) pVPS -> vps_rep_format_idx[i] << ", ";
+      out << "}" << std::endl;
+    }
+  }
+
+  out << p1 << "max_one_active_ref_layer_flag = " << (int) pVPS -> max_one_active_ref_layer_flag << std::endl;
+  out << p1 << "vps_poc_lsb_aligned_flag = " << (int) pVPS -> vps_poc_lsb_aligned_flag << std::endl;
+
+  out << p1 << "for( i = 1; i <= MaxLayersMinus1; i++ ) if( NumDirectRefLayers[ layer_id_in_nuh[ i ] ] == 0 )" << std::endl;
+  for(std::size_t i = 1; i < pVPS -> poc_lsb_not_present_flag.size() && i < pVPS -> layer_id_in_nuh.size(); i++)
+  {
+    uint8_t lId = pVPS -> layer_id_in_nuh[i];
+    if(lId < pVPS -> num_direct_ref_layers.size() && pVPS -> num_direct_ref_layers[lId] != 0)
+      continue; //not present, inferred to be 0
+
+    out << p1 << "\t" << "poc_lsb_not_present_flag[" << i << "] = " << (int) pVPS -> poc_lsb_not_present_flag[i] << std::endl;
+  }
+
+  out << p1 << "dpb_size:" << std::endl;
+  for(uint32_t i = 1; i < pVPS -> num_output_layer_sets && i < pVPS -> sub_layer_dpb_info_present_flag.size(); i++)
+  {
+    out << p1 << "\t" << "ols[" << i << "] sub_layer_flag_info_present_flag = "
+        << (int) (i < pVPS -> sub_layer_flag_info_present_flag.size() ? pVPS -> sub_layer_flag_info_present_flag[i] : 0) << std::endl;
+
+    for(std::size_t j = 0; j < pVPS -> sub_layer_dpb_info_present_flag[i].size(); j++)
+    {
+      out << p1 << "\t\t" << "sub_layer[" << j << "] sub_layer_dpb_info_present_flag = "
+          << (int) pVPS -> sub_layer_dpb_info_present_flag[i][j] << std::endl;
+
+      if(!pVPS -> sub_layer_dpb_info_present_flag[i][j])
+        continue;
+
+      for(std::size_t k = 0; k < pVPS -> max_vps_dec_pic_buffering_minus1[i].size(); k++)
+        out << p1 << "\t\t\t" << "max_vps_dec_pic_buffering_minus1[" << i << "][" << k << "][" << j << "] = "
+            << pVPS -> max_vps_dec_pic_buffering_minus1[i][k][j] << std::endl;
+
+      out << p1 << "\t\t\t" << "max_vps_num_reorder_pics[" << i << "][" << j << "] = " << pVPS -> max_vps_num_reorder_pics[i][j] << std::endl;
+      out << p1 << "\t\t\t" << "max_vps_latency_increase_plus1[" << i << "][" << j << "] = " << pVPS -> max_vps_latency_increase_plus1[i][j] << std::endl;
+    }
+  }
+
+  out << p1 << "//direct_dep_type_len_minus2 and beyond are not parsed" << std::endl;
 }
 
 

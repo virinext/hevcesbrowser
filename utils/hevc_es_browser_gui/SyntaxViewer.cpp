@@ -106,6 +106,8 @@ void SyntaxViewer::createVPS(std::shared_ptr<HEVC::VPS> pVPS)
   addTopLevelItem(pvpsItem);
 
   pvpsItem -> addChild(new QTreeWidgetItem(QStringList("vps_video_parameter_set_id = " + QString::number(pVPS -> vps_video_parameter_set_id))));
+  pvpsItem -> addChild(new QTreeWidgetItem(QStringList("vps_base_layer_internal_flag = " + QString::number(pVPS -> vps_base_layer_internal_flag))));
+  pvpsItem -> addChild(new QTreeWidgetItem(QStringList("vps_base_layer_available_flag = " + QString::number(pVPS -> vps_base_layer_available_flag))));
   pvpsItem -> addChild(new QTreeWidgetItem(QStringList("vps_max_layers_minus1 = " + QString::number(pVPS -> vps_max_layers_minus1))));
   pvpsItem -> addChild(new QTreeWidgetItem(QStringList("vps_max_sub_layers_minus1 = " + QString::number(pVPS -> vps_max_sub_layers_minus1))));
   pvpsItem -> addChild(new QTreeWidgetItem(QStringList("vps_temporal_id_nesting_flag = " + QString::number(pVPS -> vps_temporal_id_nesting_flag))));
@@ -203,6 +205,342 @@ void SyntaxViewer::createVPS(std::shared_ptr<HEVC::VPS> pVPS)
   }
 
   pvpsItem -> addChild(new QTreeWidgetItem(QStringList("vps_extension_flag = " + QString::number(pVPS -> vps_extension_flag))));
+
+  if (pVPS->vps_extension_flag)
+  {
+    QTreeWidgetItem* pextIf = new QTreeWidgetItem(QStringList("if( vps_extension_flag )"));
+    pvpsItem->addChild(pextIf);
+
+    QTreeWidgetItem* pextItem = new QTreeWidgetItem(QStringList("vps_extension"));
+    pextIf->addChild(pextItem);
+
+    if (pVPS->vps_extension_parsed)
+      createVpsExtension(pextItem, pVPS);
+  }
+}
+
+
+void SyntaxViewer::createVpsExtension(QTreeWidgetItem * pext, std::shared_ptr<HEVC::VPS> pVPS)
+{
+  QTreeWidgetItem *pitem;
+
+  pitem = new QTreeWidgetItem(QStringList("profile_tier_level( 0, " + QString::number(pVPS -> vps_max_sub_layers_minus1) + " )"));
+  pext -> addChild(pitem);
+  pitem -> addChild(new QTreeWidgetItem(QStringList("general_level_idc = " + QString::number(pVPS -> vps_extension_profile_tier_level.general_level_idc))));
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("splitting_flag = " + QString::number(pVPS -> splitting_flag))));
+
+  QString strMask = "scalability_mask_flag[ 0..15 ] = { ";
+  for(std::size_t i = 0; i < 16; i++)
+    strMask += QString::number(pVPS -> scalability_mask_flag[i]) + ", ";
+  strMask += "}";
+  pext -> addChild(new QTreeWidgetItem(QStringList(strMask)));
+
+  strMask = "dimension_id_len_minus1 = { ";
+  for(std::size_t j = 0; j < pVPS -> dimension_id_len_minus1.size(); j++)
+    strMask += QString::number(pVPS -> dimension_id_len_minus1[j]) + ", ";
+  strMask += "}";
+  pext -> addChild(new QTreeWidgetItem(QStringList(strMask)));
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("vps_nuh_layer_id_present_flag = " + QString::number(pVPS -> vps_nuh_layer_id_present_flag))));
+
+  pitem = new QTreeWidgetItem(QStringList("for( i = 1; i <= MaxLayersMinus1; i++ )"));
+  pext -> addChild(pitem);
+  for(std::size_t i = 1; i < pVPS -> layer_id_in_nuh.size(); i++)
+  {
+    QTreeWidgetItem *pitemLayer = new QTreeWidgetItem(QStringList("layer[ " + QString::number(i) + " ]"));
+    pitem -> addChild(pitemLayer);
+
+    if(pVPS -> vps_nuh_layer_id_present_flag)
+      pitemLayer -> addChild(new QTreeWidgetItem(QStringList("layer_id_in_nuh = " + QString::number(pVPS -> layer_id_in_nuh[i]))));
+    else
+      pitemLayer -> addChild(new QTreeWidgetItem(QStringList("( layer_id_in_nuh inferred = " + QString::number(pVPS -> layer_id_in_nuh[i]) + " )")));
+
+    if(!pVPS -> splitting_flag)
+    {
+      QString str = "dimension_id = { ";
+      for(std::size_t j = 0; j < (i < pVPS -> dimension_id.size() ? pVPS -> dimension_id[i].size() : 0); j++)
+        str += QString::number(pVPS -> dimension_id[i][j]) + ", ";
+      str += "}";
+      pitemLayer -> addChild(new QTreeWidgetItem(QStringList(str)));
+    }
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("view_id_len = " + QString::number(pVPS -> view_id_len) +
+                                                   " ( NumViews = " + QString::number(pVPS -> num_views) + " )")));
+
+  if(pVPS -> view_id_len > 0)
+  {
+    QTreeWidgetItem *pitemView = new QTreeWidgetItem(QStringList("if( view_id_len > 0 )"));
+    pext -> addChild(pitemView);
+
+    QString str = "view_id_val = { ";
+    for(std::size_t i = 0; i < pVPS -> view_id_val.size(); i++)
+      str += QString::number(pVPS -> view_id_val[i]) + ", ";
+    str += "}";
+    pitemView -> addChild(new QTreeWidgetItem(QStringList(str)));
+  }
+
+  pitem = new QTreeWidgetItem(QStringList("for( i = 1; i <= MaxLayersMinus1; i++ ) for( j = 0; j < i; j++ )"));
+  pext -> addChild(pitem);
+  for(std::size_t i = 1; i < pVPS -> direct_dependency_flag.size(); i++)
+  {
+    QString str = "direct_dependency_flag[" + QString::number(i) + "] = { ";
+    for(std::size_t j = 0; j < i; j++)
+      str += QString::number(pVPS -> direct_dependency_flag[i][j]) + ", ";
+    str += "}";
+    pitem -> addChild(new QTreeWidgetItem(QStringList(str)));
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("( NumIndependentLayers = " + QString::number(pVPS -> num_independent_layers) + " )")));
+
+  if(pVPS -> num_independent_layers > 1)
+  {
+    QTreeWidgetItem *pitemAddLs = new QTreeWidgetItem(QStringList("if( NumIndependentLayers > 1 )"));
+    pext -> addChild(pitemAddLs);
+
+    pitemAddLs -> addChild(new QTreeWidgetItem(QStringList("num_add_layer_sets = " + QString::number(pVPS -> num_add_layer_sets))));
+
+    pitem = new QTreeWidgetItem(QStringList("for( i = 0; i < num_add_layer_sets; i++ )"));
+    pitemAddLs -> addChild(pitem);
+    for(uint32_t i = 0; i < pVPS -> num_add_layer_sets && i < pVPS -> highest_layer_idx_plus1.size(); i++)
+    {
+      QString str = "highest_layer_idx_plus1[" + QString::number(i) + "] = { ";
+      for(std::size_t j = 1; j < pVPS -> highest_layer_idx_plus1[i].size(); j++)
+        str += QString::number(pVPS -> highest_layer_idx_plus1[i][j]) + ", ";
+      str += "}";
+      pitem -> addChild(new QTreeWidgetItem(QStringList(str)));
+    }
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("vps_sub_layers_max_minus1_present_flag = " + QString::number(pVPS -> vps_sub_layers_max_minus1_present_flag))));
+
+  if(pVPS -> vps_sub_layers_max_minus1_present_flag)
+  {
+    QTreeWidgetItem *pitemSl = new QTreeWidgetItem(QStringList("if( vps_sub_layers_max_minus1_present_flag )"));
+    pext -> addChild(pitemSl);
+
+    QString str = "sub_layers_vps_max_minus1 = { ";
+    for(std::size_t i = 0; i < pVPS -> sub_layers_vps_max_minus1.size(); i++)
+      str += QString::number(pVPS -> sub_layers_vps_max_minus1[i]) + ", ";
+    str += "}";
+    pitemSl -> addChild(new QTreeWidgetItem(QStringList(str)));
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("max_tid_ref_present_flag = " + QString::number(pVPS -> max_tid_ref_present_flag))));
+
+  if(pVPS -> max_tid_ref_present_flag)
+  {
+    QTreeWidgetItem *pitemTid = new QTreeWidgetItem(QStringList("if( max_tid_ref_present_flag )"));
+    pext -> addChild(pitemTid);
+
+    for(std::size_t i = 0; i < pVPS -> max_tid_il_ref_pics_plus1.size(); i++)
+      for(std::size_t j = i + 1; j < pVPS -> max_tid_il_ref_pics_plus1[i].size(); j++)
+        if(j < pVPS -> direct_dependency_flag.size() && i < pVPS -> direct_dependency_flag[j].size() &&
+           pVPS -> direct_dependency_flag[j][i])
+          pitemTid -> addChild(new QTreeWidgetItem(QStringList("max_tid_il_ref_pics_plus1[" + QString::number(i) + "][" + QString::number(j) + "] = " +
+                                                              QString::number(pVPS -> max_tid_il_ref_pics_plus1[i][j]))));
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("default_ref_layers_active_flag = " + QString::number(pVPS -> default_ref_layers_active_flag))));
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("vps_num_profile_tier_level_minus1 = " + QString::number(pVPS -> vps_num_profile_tier_level_minus1))));
+
+  pitem = new QTreeWidgetItem(QStringList("for( i = vps_base_layer_internal_flag ? 2 : 1; i <= vps_num_profile_tier_level_minus1; i++ )"));
+  pext -> addChild(pitem);
+  for(uint32_t k = 0; k < pVPS -> vps_additional_profile_tier_level.size(); k++)
+  {
+    QTreeWidgetItem *pitemSecond = new QTreeWidgetItem(QStringList("vps_profile_present_flag = " +
+        QString::number(k < pVPS -> vps_profile_present_flag.size() ? pVPS -> vps_profile_present_flag[k] : 0)));
+    pitem -> addChild(pitemSecond);
+    createProfileTierLevel(pVPS -> vps_additional_profile_tier_level[k], pitemSecond);
+  }
+
+  if(pVPS -> num_layer_sets > 1)
+  {
+    QTreeWidgetItem *pitemOlsIf = new QTreeWidgetItem(QStringList("if( NumLayerSets > 1 )"));
+    pext -> addChild(pitemOlsIf);
+    pitemOlsIf -> addChild(new QTreeWidgetItem(QStringList("num_add_olss = " + QString::number(pVPS -> num_add_olss))));
+    pitemOlsIf -> addChild(new QTreeWidgetItem(QStringList("default_output_layer_idc = " + QString::number(pVPS -> default_output_layer_idc))));
+  }
+
+  pitem = new QTreeWidgetItem(QStringList("for( i = 1; i < NumOutputLayerSets; i++ )"));
+  pext -> addChild(pitem);
+  for(uint32_t i = 1; i < pVPS -> num_output_layer_sets && i < pVPS -> profile_tier_level_idx.size(); i++)
+  {
+    QTreeWidgetItem *pitemSecond = new QTreeWidgetItem(QStringList("ols[ " + QString::number(i) + " ]"));
+    pitem -> addChild(pitemSecond);
+
+    pitemSecond -> addChild(new QTreeWidgetItem(QStringList("OlsIdxToLsIdx = " +
+        QString::number(i < pVPS -> ols_idx_to_ls_idx.size() ? pVPS -> ols_idx_to_ls_idx[i] : 0))));
+
+    uint32_t olsLsIdx = i < pVPS -> ols_idx_to_ls_idx.size() ? pVPS -> ols_idx_to_ls_idx[i] : 0;
+
+    if(pVPS -> num_layer_sets > 2 && i >= pVPS -> num_layer_sets && i < pVPS -> layer_set_idx_for_ols_minus1.size())
+    {
+      QTreeWidgetItem *pitemLsIdx = new QTreeWidgetItem(QStringList("if( NumLayerSets > 2 && i >= NumLayerSets )"));
+      pitemSecond -> addChild(pitemLsIdx);
+      pitemLsIdx -> addChild(new QTreeWidgetItem(QStringList("layer_set_idx_for_ols_minus1[ " + QString::number(i) + " ] = " +
+                                                              QString::number(pVPS -> layer_set_idx_for_ols_minus1[i]))));
+    }
+
+    if(i < pVPS -> output_layer_flag.size() && !pVPS -> output_layer_flag[i].empty())
+    {
+      QTreeWidgetItem *pitemOut = new QTreeWidgetItem(QStringList("if( i > vps_num_layer_sets_minus1 || defaultOutputLayerIdc == 2 )"));
+      pitemSecond -> addChild(pitemOut);
+
+      QString str = "output_layer_flag[" + QString::number(i) + "] = { ";
+      for(std::size_t j = 0; j < pVPS -> output_layer_flag[i].size(); j++)
+        str += QString::number(pVPS -> output_layer_flag[i][j]) + ", ";
+      str += "}";
+      pitemOut -> addChild(new QTreeWidgetItem(QStringList(str)));
+    }
+
+    //profile_tier_level_idx is read only when vps_num_profile_tier_level_minus1 > 0
+    if(pVPS -> vps_num_profile_tier_level_minus1 > 0)
+    {
+      QTreeWidgetItem *pitemPtlIdx = new QTreeWidgetItem(QStringList("for( j = 0; j < NumLayersInIdList; j++ ) if( NecessaryLayerFlag[ i ][ j ] && vps_num_profile_tier_level_minus1 > 0 )"));
+      pitemSecond -> addChild(pitemPtlIdx);
+
+      QString str = "profile_tier_level_idx[" + QString::number(i) + "] = { ";
+      for(std::size_t j = 0; j < pVPS -> profile_tier_level_idx[i].size(); j++)
+        str += QString::number(pVPS -> profile_tier_level_idx[i][j]) + ", ";
+      str += "}";
+      pitemPtlIdx -> addChild(new QTreeWidgetItem(QStringList(str)));
+    }
+
+    //alt_output_layer_flag is present only for single-output OLS whose highest output layer has direct ref layers
+    uint32_t numOut = 0;
+    uint8_t highestOutId = 0;
+    if(olsLsIdx < pVPS -> layer_set_layer_id_list.size() && i < pVPS -> output_layer_flag_derived.size())
+      for(std::size_t j = 0; j < pVPS -> output_layer_flag_derived[i].size() && j < pVPS -> layer_set_layer_id_list[olsLsIdx].size(); j++)
+        if(pVPS -> output_layer_flag_derived[i][j])
+        {
+          numOut++;
+          highestOutId = pVPS -> layer_set_layer_id_list[olsLsIdx][j];
+        }
+
+    if(numOut == 1 && highestOutId < pVPS -> num_direct_ref_layers.size() && pVPS -> num_direct_ref_layers[highestOutId] > 0 &&
+       i < pVPS -> alt_output_layer_flag.size())
+      pitemSecond -> addChild(new QTreeWidgetItem(QStringList("alt_output_layer_flag[" + QString::number(i) + "] = " +
+                                                              QString::number(pVPS -> alt_output_layer_flag[i]))));
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("vps_num_rep_formats_minus1 = " + QString::number(pVPS -> vps_num_rep_formats_minus1))));
+
+  pitem = new QTreeWidgetItem(QStringList("for( i = 0; i <= vps_num_rep_formats_minus1; i++ )"));
+  pext -> addChild(pitem);
+  for(uint32_t i = 0; i <= pVPS -> vps_num_rep_formats_minus1 && i < pVPS -> rep_formats.size(); i++)
+  {
+    const HEVC::RepFormat &rf = pVPS -> rep_formats[i];
+
+    QTreeWidgetItem *pitemSecond = new QTreeWidgetItem(QStringList("rep_format[ " + QString::number(i) + " ]"));
+    pitem -> addChild(pitemSecond);
+
+    pitemSecond -> addChild(new QTreeWidgetItem(QStringList("pic_width_vps_in_luma_samples = " + QString::number(rf.pic_width_vps_in_luma_samples))));
+    pitemSecond -> addChild(new QTreeWidgetItem(QStringList("pic_height_vps_in_luma_samples = " + QString::number(rf.pic_height_vps_in_luma_samples))));
+    pitemSecond -> addChild(new QTreeWidgetItem(QStringList("chroma_and_bit_depth_vps_present_flag = " + QString::number(rf.chroma_and_bit_depth_vps_present_flag))));
+
+    if(rf.chroma_and_bit_depth_vps_present_flag)
+    {
+      QTreeWidgetItem *pitemChroma = new QTreeWidgetItem(QStringList("if( chroma_and_bit_depth_vps_present_flag )"));
+      pitemSecond -> addChild(pitemChroma);
+
+      pitemChroma -> addChild(new QTreeWidgetItem(QStringList("chroma_format_vps_idc = " + QString::number(rf.chroma_format_vps_idc))));
+      if(rf.chroma_format_vps_idc == 3)
+      {
+        QTreeWidgetItem *pitemSeparate = new QTreeWidgetItem(QStringList("if( chroma_format_vps_idc == 3 )"));
+        pitemChroma -> addChild(pitemSeparate);
+        pitemSeparate -> addChild(new QTreeWidgetItem(QStringList("separate_colour_plane_vps_flag = " + QString::number(rf.separate_colour_plane_vps_flag))));
+      }
+      pitemChroma -> addChild(new QTreeWidgetItem(QStringList("bit_depth_vps_luma_minus8 = " + QString::number(rf.bit_depth_vps_luma_minus8))));
+      pitemChroma -> addChild(new QTreeWidgetItem(QStringList("bit_depth_vps_chroma_minus8 = " + QString::number(rf.bit_depth_vps_chroma_minus8))));
+    }
+
+    pitemSecond -> addChild(new QTreeWidgetItem(QStringList("conformance_window_vps_flag = " + QString::number(rf.conformance_window_vps_flag))));
+    if(rf.conformance_window_vps_flag)
+    {
+      QTreeWidgetItem *pitemCw = new QTreeWidgetItem(QStringList("if( conformance_window_vps_flag )"));
+      pitemSecond -> addChild(pitemCw);
+
+      pitemCw -> addChild(new QTreeWidgetItem(QStringList("conf_win_vps_left_offset = " + QString::number(rf.conf_win_vps_left_offset))));
+      pitemCw -> addChild(new QTreeWidgetItem(QStringList("conf_win_vps_right_offset = " + QString::number(rf.conf_win_vps_right_offset))));
+      pitemCw -> addChild(new QTreeWidgetItem(QStringList("conf_win_vps_top_offset = " + QString::number(rf.conf_win_vps_top_offset))));
+      pitemCw -> addChild(new QTreeWidgetItem(QStringList("conf_win_vps_bottom_offset = " + QString::number(rf.conf_win_vps_bottom_offset))));
+    }
+  }
+
+  if(pVPS -> vps_num_rep_formats_minus1 > 0)
+  {
+    QTreeWidgetItem *pitemRfIdx = new QTreeWidgetItem(QStringList("if( vps_num_rep_formats_minus1 > 0 )"));
+    pext -> addChild(pitemRfIdx);
+
+    pitemRfIdx -> addChild(new QTreeWidgetItem(QStringList("rep_format_idx_present_flag = " + QString::number(pVPS -> rep_format_idx_present_flag))));
+
+    if(pVPS -> rep_format_idx_present_flag)
+    {
+      QTreeWidgetItem *pitemRfIdxIf = new QTreeWidgetItem(QStringList("if( rep_format_idx_present_flag )"));
+      pitemRfIdx -> addChild(pitemRfIdxIf);
+
+      QString str = "vps_rep_format_idx = { ";
+      for(std::size_t i = 0; i < pVPS -> vps_rep_format_idx.size(); i++)
+        str += QString::number(pVPS -> vps_rep_format_idx[i]) + ", ";
+      str += "}";
+      pitemRfIdxIf -> addChild(new QTreeWidgetItem(QStringList(str)));
+    }
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("max_one_active_ref_layer_flag = " + QString::number(pVPS -> max_one_active_ref_layer_flag))));
+  pext -> addChild(new QTreeWidgetItem(QStringList("vps_poc_lsb_aligned_flag = " + QString::number(pVPS -> vps_poc_lsb_aligned_flag))));
+
+  pitem = new QTreeWidgetItem(QStringList("for( i = 1; i <= MaxLayersMinus1; i++ )"));
+  pext -> addChild(pitem);
+  for(std::size_t i = 1; i < pVPS -> poc_lsb_not_present_flag.size() && i < pVPS -> layer_id_in_nuh.size(); i++)
+  {
+    uint8_t lId = pVPS -> layer_id_in_nuh[i];
+    uint8_t numDirect = lId < pVPS -> num_direct_ref_layers.size() ? pVPS -> num_direct_ref_layers[lId] : 0;
+
+    if(numDirect != 0)
+      continue; // NumDirectRefLayers > 0: the flag is not present, inferred to be 0
+
+    QTreeWidgetItem *pitemPocIf = new QTreeWidgetItem(QStringList("if( NumDirectRefLayers[ layer_id_in_nuh[ " + QString::number(i) + " ] ] == 0 )"));
+    pitem -> addChild(pitemPocIf);
+    pitemPocIf -> addChild(new QTreeWidgetItem(QStringList("poc_lsb_not_present_flag[" + QString::number(i) + "] = " + QString::number(pVPS -> poc_lsb_not_present_flag[i]))));
+  }
+
+  pitem = new QTreeWidgetItem(QStringList("dpb_size( )"));
+  pext -> addChild(pitem);
+  for(uint32_t i = 1; i < pVPS -> num_output_layer_sets && i < pVPS -> sub_layer_dpb_info_present_flag.size(); i++)
+  {
+    QTreeWidgetItem *pitemSecond = new QTreeWidgetItem(QStringList("ols[ " + QString::number(i) + " ]"));
+    pitem -> addChild(pitemSecond);
+
+    pitemSecond -> addChild(new QTreeWidgetItem(QStringList("sub_layer_flag_info_present_flag = " +
+        QString::number(i < pVPS -> sub_layer_flag_info_present_flag.size() ? pVPS -> sub_layer_flag_info_present_flag[i] : 0))));
+
+    for(std::size_t j = 0; j < pVPS -> sub_layer_dpb_info_present_flag[i].size(); j++)
+    {
+      QTreeWidgetItem *pitemThird = new QTreeWidgetItem(QStringList("sub_layer[ " + QString::number(j) + " ]"));
+      pitemSecond -> addChild(pitemThird);
+
+      pitemThird -> addChild(new QTreeWidgetItem(QStringList("sub_layer_dpb_info_present_flag = " +
+                                                             QString::number(pVPS -> sub_layer_dpb_info_present_flag[i][j]))));
+
+      if(!pVPS -> sub_layer_dpb_info_present_flag[i][j])
+        continue;
+
+      for(std::size_t k = 0; k < pVPS -> max_vps_dec_pic_buffering_minus1[i].size(); k++)
+        pitemThird -> addChild(new QTreeWidgetItem(QStringList("max_vps_dec_pic_buffering_minus1[" + QString::number(i) + "][" + QString::number(k) +
+                                                               "][" + QString::number(j) + "] = " + QString::number(pVPS -> max_vps_dec_pic_buffering_minus1[i][k][j]))));
+
+      pitemThird -> addChild(new QTreeWidgetItem(QStringList("max_vps_num_reorder_pics[" + QString::number(i) + "][" + QString::number(j) + "] = " +
+                                                             QString::number(pVPS -> max_vps_num_reorder_pics[i][j]))));
+      pitemThird -> addChild(new QTreeWidgetItem(QStringList("max_vps_latency_increase_plus1[" + QString::number(i) + "][" + QString::number(j) + "] = " +
+                                                             QString::number(pVPS -> max_vps_latency_increase_plus1[i][j]))));
+    }
+  }
+
+  pext -> addChild(new QTreeWidgetItem(QStringList("//direct_dep_type_len_minus2 and beyond are not parsed")));
 }
 
 

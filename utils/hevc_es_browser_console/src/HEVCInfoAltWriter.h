@@ -16,6 +16,7 @@ class HEVCInfoAltWriter: public HEVCInfoWriter
     virtual void writeNALHeader(const NALUInfo& naluInfo, std::ostream &out);
 
     virtual void writeVPS(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out);
+    virtual void writeVpsExtension(std::shared_ptr<HEVC::VPS> pVPS, std::ostream &out);
     virtual void writeSPS(std::shared_ptr<HEVC::SPS> pSPS, std::ostream &out);
     virtual void writePPS(std::shared_ptr<HEVC::PPS> pPPS, std::ostream &out);
     virtual void writeSlice(std::shared_ptr<HEVC::Slice> pSlice, std::ostream &out);

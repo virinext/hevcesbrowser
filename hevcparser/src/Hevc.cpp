@@ -119,6 +119,12 @@ bool HEVC::VPS::operator == (const HEVC::VPS &vps) const
   if(vps_video_parameter_set_id != vps.vps_video_parameter_set_id)
     return false;
 
+  if(vps_base_layer_internal_flag != vps.vps_base_layer_internal_flag)
+    return false;
+
+  if(vps_base_layer_available_flag != vps.vps_base_layer_available_flag)
+    return false;
+
   if(vps_max_layers_minus1 != vps.vps_max_layers_minus1)
     return false;
 
@@ -180,6 +186,123 @@ bool HEVC::VPS::operator == (const HEVC::VPS &vps) const
     return false;
 
   if(vps_extension_flag != vps.vps_extension_flag)
+    return false;
+
+  if(vps_extension_parsed != vps.vps_extension_parsed)
+    return false;
+
+  if(splitting_flag != vps.splitting_flag)
+    return false;
+
+  if(memcmp(scalability_mask_flag, vps.scalability_mask_flag, sizeof(scalability_mask_flag)))
+    return false;
+
+  if(num_scalability_types != vps.num_scalability_types)
+    return false;
+
+  if(dimension_id_len_minus1 != vps.dimension_id_len_minus1)
+    return false;
+
+  if(vps_nuh_layer_id_present_flag != vps.vps_nuh_layer_id_present_flag)
+    return false;
+
+  if(layer_id_in_nuh != vps.layer_id_in_nuh)
+    return false;
+
+  if(dimension_id != vps.dimension_id)
+    return false;
+
+  if(view_id_len != vps.view_id_len)
+    return false;
+
+  if(view_id_val != vps.view_id_val)
+    return false;
+
+  if(num_views != vps.num_views)
+    return false;
+
+  if(direct_dependency_flag != vps.direct_dependency_flag)
+    return false;
+
+  if(num_independent_layers != vps.num_independent_layers)
+    return false;
+
+  if(num_add_layer_sets != vps.num_add_layer_sets)
+    return false;
+
+  if(highest_layer_idx_plus1 != vps.highest_layer_idx_plus1)
+    return false;
+
+  if(vps_sub_layers_max_minus1_present_flag != vps.vps_sub_layers_max_minus1_present_flag)
+    return false;
+
+  if(sub_layers_vps_max_minus1 != vps.sub_layers_vps_max_minus1)
+    return false;
+
+  if(max_tid_ref_present_flag != vps.max_tid_ref_present_flag)
+    return false;
+
+  if(default_ref_layers_active_flag != vps.default_ref_layers_active_flag)
+    return false;
+
+  if(vps_num_profile_tier_level_minus1 != vps.vps_num_profile_tier_level_minus1)
+    return false;
+
+  if(num_add_olss != vps.num_add_olss)
+    return false;
+
+  if(default_output_layer_idc != vps.default_output_layer_idc)
+    return false;
+
+  if(layer_set_idx_for_ols_minus1 != vps.layer_set_idx_for_ols_minus1)
+    return false;
+
+  if(output_layer_flag != vps.output_layer_flag)
+    return false;
+
+  if(profile_tier_level_idx != vps.profile_tier_level_idx)
+    return false;
+
+  if(alt_output_layer_flag != vps.alt_output_layer_flag)
+    return false;
+
+  if(vps_num_rep_formats_minus1 != vps.vps_num_rep_formats_minus1)
+    return false;
+
+  if(rep_formats != vps.rep_formats)
+    return false;
+
+  if(rep_format_idx_present_flag != vps.rep_format_idx_present_flag)
+    return false;
+
+  if(vps_rep_format_idx != vps.vps_rep_format_idx)
+    return false;
+
+  if(max_one_active_ref_layer_flag != vps.max_one_active_ref_layer_flag)
+    return false;
+
+  if(vps_poc_lsb_aligned_flag != vps.vps_poc_lsb_aligned_flag)
+    return false;
+
+  if(poc_lsb_not_present_flag != vps.poc_lsb_not_present_flag)
+    return false;
+
+  if(max_vps_num_reorder_pics != vps.max_vps_num_reorder_pics)
+    return false;
+
+  if(max_vps_latency_increase_plus1 != vps.max_vps_latency_increase_plus1)
+    return false;
+
+  if(num_direct_ref_layers != vps.num_direct_ref_layers)
+    return false;
+
+  if(num_layer_sets != vps.num_layer_sets)
+    return false;
+
+  if(num_layers_in_id_list != vps.num_layers_in_id_list)
+    return false;
+
+  if(num_output_layer_sets != vps.num_output_layer_sets)
     return false;
 
   return true;
@@ -1050,6 +1173,8 @@ void VuiParameters::toDefault()
 void VPS::toDefault()
 {
   vps_video_parameter_set_id = 0;
+  vps_base_layer_internal_flag = 0;
+  vps_base_layer_available_flag = 0;
   vps_max_layers_minus1 = 0;
   vps_max_sub_layers_minus1 = 0;
   vps_temporal_id_nesting_flag = 0;
@@ -1071,6 +1196,92 @@ void VPS::toDefault()
   cprms_present_flag.clear();
   hrd_parameters.clear();
   vps_extension_flag = 0;
+
+  vps_extension_parsed = 0;
+  splitting_flag = 0;
+  memset(scalability_mask_flag, 0, sizeof(scalability_mask_flag));
+  num_scalability_types = 0;
+  dimension_id_len_minus1.clear();
+  vps_nuh_layer_id_present_flag = 0;
+  layer_id_in_nuh.clear();
+  dimension_id.clear();
+  view_id_len = 0;
+  view_id_val.clear();
+  num_views = 0;
+  direct_dependency_flag.clear();
+  vps_extension_profile_tier_level.toDefault();
+  vps_profile_present_flag.clear();
+  vps_additional_profile_tier_level.clear();
+  num_independent_layers = 0;
+  num_add_layer_sets = 0;
+  highest_layer_idx_plus1.clear();
+  vps_sub_layers_max_minus1_present_flag = 0;
+  sub_layers_vps_max_minus1.clear();
+  max_tid_ref_present_flag = 0;
+  max_tid_il_ref_pics_plus1.clear();
+  default_ref_layers_active_flag = 0;
+  vps_num_profile_tier_level_minus1 = 0;
+  num_add_olss = 0;
+  default_output_layer_idc = 0;
+  layer_set_idx_for_ols_minus1.clear();
+  output_layer_flag.clear();
+  profile_tier_level_idx.clear();
+  alt_output_layer_flag.clear();
+  vps_num_rep_formats_minus1 = 0;
+  rep_formats.clear();
+  rep_format_idx_present_flag = 0;
+  vps_rep_format_idx.clear();
+  max_one_active_ref_layer_flag = 0;
+  vps_poc_lsb_aligned_flag = 0;
+  poc_lsb_not_present_flag.clear();
+  sub_layer_flag_info_present_flag.clear();
+  sub_layer_dpb_info_present_flag.clear();
+  max_vps_dec_pic_buffering_minus1.clear();
+  max_vps_num_reorder_pics.clear();
+  max_vps_latency_increase_plus1.clear();
+  num_direct_ref_layers.clear();
+  num_layer_sets = 0;
+  num_layers_in_id_list.clear();
+  layer_set_layer_id_list.clear();
+  num_output_layer_sets = 0;
+  ols_idx_to_ls_idx.clear();
+  max_sub_layers_in_layer_set_minus1.clear();
+  necessary_layer_flag.clear();
+  output_layer_flag_derived.clear();
+}
+
+
+void RepFormat::toDefault()
+{
+  pic_width_vps_in_luma_samples = 0;
+  pic_height_vps_in_luma_samples = 0;
+  chroma_and_bit_depth_vps_present_flag = 0;
+  chroma_format_vps_idc = 0;
+  separate_colour_plane_vps_flag = 0;
+  bit_depth_vps_luma_minus8 = 0;
+  bit_depth_vps_chroma_minus8 = 0;
+  conformance_window_vps_flag = 0;
+  conf_win_vps_left_offset = 0;
+  conf_win_vps_right_offset = 0;
+  conf_win_vps_top_offset = 0;
+  conf_win_vps_bottom_offset = 0;
+}
+
+
+bool RepFormat::operator == (const RepFormat &rf) const
+{
+  return pic_width_vps_in_luma_samples == rf.pic_width_vps_in_luma_samples &&
+         pic_height_vps_in_luma_samples == rf.pic_height_vps_in_luma_samples &&
+         chroma_and_bit_depth_vps_present_flag == rf.chroma_and_bit_depth_vps_present_flag &&
+         chroma_format_vps_idc == rf.chroma_format_vps_idc &&
+         separate_colour_plane_vps_flag == rf.separate_colour_plane_vps_flag &&
+         bit_depth_vps_luma_minus8 == rf.bit_depth_vps_luma_minus8 &&
+         bit_depth_vps_chroma_minus8 == rf.bit_depth_vps_chroma_minus8 &&
+         conformance_window_vps_flag == rf.conformance_window_vps_flag &&
+         conf_win_vps_left_offset == rf.conf_win_vps_left_offset &&
+         conf_win_vps_right_offset == rf.conf_win_vps_right_offset &&
+         conf_win_vps_top_offset == rf.conf_win_vps_top_offset &&
+         conf_win_vps_bottom_offset == rf.conf_win_vps_bottom_offset;
 }
 
 

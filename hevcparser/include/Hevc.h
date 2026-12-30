@@ -682,6 +682,28 @@ namespace HEVC
     void toDefault();
   };
 
+  class ScalingListData;
+
+  class RepFormat
+  {
+    public:
+      uint16_t  pic_width_vps_in_luma_samples;
+      uint16_t  pic_height_vps_in_luma_samples;
+      uint8_t   chroma_and_bit_depth_vps_present_flag;
+      uint8_t   chroma_format_vps_idc;
+      uint8_t   separate_colour_plane_vps_flag;
+      uint8_t   bit_depth_vps_luma_minus8;
+      uint8_t   bit_depth_vps_chroma_minus8;
+      uint8_t   conformance_window_vps_flag;
+      uint32_t  conf_win_vps_left_offset;
+      uint32_t  conf_win_vps_right_offset;
+      uint32_t  conf_win_vps_top_offset;
+      uint32_t  conf_win_vps_bottom_offset;
+
+      void toDefault();
+      bool operator == (const RepFormat &) const;
+  };
+
   class NALUnit
   {
     public:
@@ -703,6 +725,8 @@ namespace HEVC
     public:
       VPS();
       uint8_t                   vps_video_parameter_set_id;
+      uint8_t                   vps_base_layer_internal_flag;
+      uint8_t                   vps_base_layer_available_flag;
       uint8_t                   vps_max_layers_minus1;
       uint8_t                   vps_max_sub_layers_minus1;
       uint8_t                   vps_temporal_id_nesting_flag;
@@ -726,6 +750,75 @@ namespace HEVC
       std::vector<HrdParameters>
                                 hrd_parameters;
       uint8_t                   vps_extension_flag;
+
+      //F.7.3.2.1.1 vps_extension: parsed subset (up to dpb_size included) and derived variables.
+      //vps_extension_parsed is set to 1 when the subset is available (F streams with MaxLayersMinus1 > 0).
+      uint8_t                   vps_extension_parsed;
+      uint8_t                   splitting_flag;
+      uint8_t                   scalability_mask_flag[16];
+      uint32_t                  num_scalability_types;
+      std::vector<uint8_t>      dimension_id_len_minus1;
+      uint8_t                   vps_nuh_layer_id_present_flag;
+      std::vector<uint8_t>      layer_id_in_nuh;
+      std::vector<std::vector<uint8_t> >
+                                dimension_id;
+      uint8_t                   view_id_len;
+      std::vector<uint32_t>     view_id_val;
+      uint32_t                  num_views;
+      std::vector<std::vector<uint8_t> >
+                                direct_dependency_flag;
+      ProfileTierLevel          vps_extension_profile_tier_level;
+      std::vector<uint8_t>      vps_profile_present_flag;
+      std::vector<ProfileTierLevel>
+                                vps_additional_profile_tier_level;
+      uint32_t                  num_independent_layers;
+      uint32_t                  num_add_layer_sets;
+      std::vector<std::vector<uint8_t> >
+                                highest_layer_idx_plus1;
+      uint8_t                   vps_sub_layers_max_minus1_present_flag;
+      std::vector<uint8_t>      sub_layers_vps_max_minus1;
+      uint8_t                   max_tid_ref_present_flag;
+      std::vector<std::vector<uint8_t> >
+                                max_tid_il_ref_pics_plus1;
+      uint8_t                   default_ref_layers_active_flag;
+      uint32_t                  vps_num_profile_tier_level_minus1;
+      uint32_t                  num_add_olss;
+      uint8_t                   default_output_layer_idc;
+      std::vector<uint32_t>     layer_set_idx_for_ols_minus1;
+      std::vector<std::vector<uint8_t> >
+                                output_layer_flag;
+      std::vector<std::vector<uint8_t> >
+                                profile_tier_level_idx;
+      std::vector<uint8_t>      alt_output_layer_flag;
+      uint32_t                  vps_num_rep_formats_minus1;
+      std::vector<RepFormat>    rep_formats;
+      uint8_t                   rep_format_idx_present_flag;
+      std::vector<uint8_t>      vps_rep_format_idx;
+      uint8_t                   max_one_active_ref_layer_flag;
+      uint8_t                   vps_poc_lsb_aligned_flag;
+      std::vector<uint8_t>      poc_lsb_not_present_flag;
+      std::vector<uint8_t>      sub_layer_flag_info_present_flag;
+      std::vector<std::vector<uint8_t> >
+                                sub_layer_dpb_info_present_flag;
+      std::vector<std::vector<std::vector<uint32_t> > >
+                                max_vps_dec_pic_buffering_minus1;
+      std::vector<std::vector<uint32_t> >
+                                max_vps_num_reorder_pics;
+      std::vector<std::vector<uint32_t> >
+                                max_vps_latency_increase_plus1;
+      //derived (F.7.4.3.2.1/F.7.4.3.2.2), indexed by nuh_layer_id where applicable
+      std::vector<uint8_t>      num_direct_ref_layers;
+      uint32_t                  num_layer_sets;
+      std::vector<uint32_t>     num_layers_in_id_list;
+      std::vector<std::vector<uint8_t> >
+                                layer_set_layer_id_list;
+      uint32_t                  num_output_layer_sets;
+      std::vector<uint32_t>     ols_idx_to_ls_idx;
+      std::vector<uint8_t>      max_sub_layers_in_layer_set_minus1;
+      std::vector<std::vector<uint8_t> >
+                                necessary_layer_flag;
+      std::vector<std::vector<uint8_t> >
+                                output_layer_flag_derived;
 
       void toDefault();
       bool operator == (const VPS &) const;

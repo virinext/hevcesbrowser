@@ -35,6 +35,7 @@ class SyntaxViewer: public QTreeWidget
 
 private:
     void createVPS(std::shared_ptr<HEVC::VPS> pVPS);
+    void createVpsExtension(QTreeWidgetItem *pvpsItem, std::shared_ptr<HEVC::VPS> pVPS);
     void createSPS(std::shared_ptr<HEVC::SPS> pSPS);
     void createPPS(std::shared_ptr<HEVC::PPS> pPPS);
     void createSlice(std::shared_ptr<HEVC::Slice> pSlice);
